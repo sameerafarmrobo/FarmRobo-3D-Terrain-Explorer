@@ -1,0 +1,502 @@
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none; /* let mouse input reach the 3D canvas */
+  padding: clamp(10px, 2vw, 20px);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    'title status'
+    '. .'
+    'controls controls';
+  gap: 12px;
+  font-family: 'Segoe UI', system-ui, Roboto, sans-serif;
+  color: #eef3ef;
+}
+
+.hud-panel {
+  pointer-events: auto;
+  background: rgba(16, 22, 20, 0.62);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+}
+
+/* Title */
+.hud-title {
+  grid-area: title;
+  justify-self: start;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 10px 12px;
+}
+.hud-title h1 {
+  margin: 0;
+  font-size: clamp(15px, 1.6vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.2;
+}
+.hud-title h1 span {
+  font-weight: 400;
+  color: #b9c8bf;
+}
+.hud-title p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #8fd3a5;
+  letter-spacing: 0.3px;
+}
+.hud-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(140deg, #3fbf66, #1f7a3b);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.hud-logo span {
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  border-top-color: transparent;
+  transform: rotate(-45deg);
+}
+
+/* Telemetry card */
+.hud-status {
+  grid-area: status;
+  align-self: start;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  width: 290px;
+}
+.hud-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  min-height: 18px;
+  line-height: 1.25;
+}
+.hud-status .dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  --c: #9aa5a0;
+  background: var(--c);
+  box-shadow: 0 0 8px var(--c);
+}
+.status-driving .dot { --c: #3dff7a; animation: hud-pulse 1.2s ease-in-out infinite; }
+.status-climbing .dot { --c: #ffb020; animation: hud-pulse 0.6s ease-in-out infinite; }
+.status-blocked .dot { --c: #ff4d3d; }
+.status-finished .dot { --c: #4db6ff; }
+.status-blocked { color: #ffb4ab; }
+
+.readouts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 14px;
+}
+.readouts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.readouts dt { color: #93a39a; }
+.readouts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  margin: 10px 0;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #2f9e4f, #ff8a1f);
+  transition: width 0.1s linear;
+}
+
+.wheel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.wheel-cell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid transparent;
+  transition: background 0.2s, border-color 0.2s;
+}
+.wheel-cell.on-rock {
+  background: rgba(255, 176, 32, 0.16);
+  border-color: rgba(255, 176, 32, 0.45);
+}
+.wheel-cell.lifted {
+  background: rgba(77, 182, 255, 0.14);
+  border-color: rgba(77, 182, 255, 0.4);
+}
+.wheel-name {
+  font-weight: 700;
+  font-size: 11px;
+  color: #b9c8bf;
+  width: 16px;
+}
+.susp {
+  position: relative;
+  width: 6px;
+  height: 26px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.susp::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.45);
+}
+.susp-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #8fd3a5;
+}
+.wheel-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.wheel-info strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wheel-info span {
+  font-size: 10.5px;
+  color: #93a39a;
+  font-variant-numeric: tabular-nums;
+}
+.hud-note {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  color: #7f8f87;
+}
+
+/* Simulation controls bar */
+.hud-controls {
+  grid-area: controls;
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px 12px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  color: #c9d5ce;
+  max-width: min(100%, 1190px); /* all controls on one row */
+  background: rgba(16, 22, 20, 0.55);
+}
+.ctl-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hud-controls kbd {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 0 5px;
+  margin-right: 3px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.btn {
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.btn span { font-size: 11px; margin-right: 3px; }
+.btn-start { background: #2f9e4f; min-width: 86px; }
+.btn-start:hover { background: #37b65b; }
+.btn-pause { background: #c7801a; min-width: 86px; }
+.btn-pause:hover { background: #dc8f20; }
+.btn-ghost { background: rgba(255, 255, 255, 0.1); }
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.18); }
+.hud-controls button:focus-visible,
+.hud-controls select:focus-visible,
+.hud-controls input:focus-visible {
+  outline: 2px solid #9ff0b8;
+  outline-offset: 2px;
+}
+
+.segmented {
+  gap: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.segmented button {
+  font: inherit;
+  color: #c9d5ce;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.segmented button.active {
+  background: #2f9e4f;
+  color: #fff;
+  font-weight: 600;
+}
+
+.ctl-select select {
+  font: inherit;
+  color: #eef3ef;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  padding: 5px 6px;
+  max-width: 210px;
+}
+.ctl-select select option { color: #111; }
+.ctl-toggle { cursor: pointer; user-select: none; }
+.ctl-toggle input { accent-color: #2f9e4f; width: 15px; height: 15px; margin: 0; }
+
+.ctl-hints {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 18px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #b6c3bb;
+}
+
+@keyframes hud-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* Small screens: stack panels, keep the scene visible */
+@media (max-width: 640px) {
+  .hud {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      'title'
+      'status'
+      '.'
+      'controls';
+    gap: 8px;
+  }
+  .hud-status {
+    justify-self: stretch;
+    width: auto;
+    padding: 8px 12px;
+  }
+  .hud-status-row { margin-bottom: 6px; }
+  .wheel-grid,
+  .hud-note,
+  .ctl-hints {
+    display: none;
+  }
+  .readouts { grid-template-columns: repeat(4, auto); gap: 4px 10px; }
+  .readouts div { flex-direction: column; gap: 0; }
+  .ctl-select select { max-width: 112px; }
+  .hud-title,
+  .hud-controls {
+    max-width: 100%;
+  }
+  .hud-controls {
+    gap: 6px 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .ctl-label,
+  .ctl-select span { display: none; }
+  .ctl-row { flex-basis: 100%; }
+}
+
+/* Short windows (small laptops, landscape phones): keep more of the 3D view visible */
+@media (max-height: 560px) {
+  .ctl-hints,
+  .hud-note {
+    display: none;
+  }
+  .wheel-grid {
+    gap: 4px;
+  }
+  .wheel-cell {
+    padding: 3px 6px;
+  }
+}
+/* Phones held sideways: the readouts alone fill the height */
+@media (max-height: 440px) {
+  .wheel-grid { display: none; }
+}
+
+/* ---------------- Stage 3: terrain selection & simulation data ---------------- */
+.sim-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sim-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #1a1300;
+  background: #ffcf4d;
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.terrain-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.terrain-chip::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--terrain-color, #888);
+}
+.terrain-rock { --terrain-color: #8a7f6f; }
+.terrain-sand { --terrain-color: #dcc49a; }
+.terrain-mud { --terrain-color: #6b4a2c; }
+.terrain-grass { --terrain-color: #5f9a34; }
+
+.readouts .span-2 { grid-column: span 2; }
+.readouts dd.warn { color: #ffb020; font-weight: 600; }
+.status-slipping .dot { --c: #ff8a3d; animation: hud-pulse 0.5s ease-in-out infinite; }
+.wheel-cell.slipping {
+  background: rgba(255, 138, 61, 0.15);
+  border-color: rgba(255, 138, 61, 0.45);
+}
+.readouts dt { white-space: nowrap; }
+
+.ctl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ctl-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #93a39a;
+  margin-right: 4px;
+}
+.terrain-btn {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #dfe8e2;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.terrain-btn:hover { background: rgba(255, 255, 255, 0.14); }
+.terrain-btn.active {
+  background: rgba(47, 158, 79, 0.28);
+  border-color: #3fbf66;
+  color: #fff;
+  font-weight: 600;
+}
+.terrain-btn .swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--terrain-color);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* Touch drive pad: only on touch (coarse pointer) devices */
+.touch-pad { display: none; }
+@media (pointer: coarse) {
+  .touch-pad {
+    display: grid;
+    grid-template-columns: repeat(4, 48px);
+    gap: 6px;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .touch-pad button {
+    height: 44px;
+    font-size: 18px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .touch-pad button:active { background: #2f9e4f; }
+}
+
+@media (max-width: 640px) {
+  .readouts { grid-template-columns: repeat(4, auto); }
+  .readouts .span-2 { grid-column: auto; }
+  .terrain-btn { padding: 5px 9px; }
+  .sim-badge-row { margin-bottom: 4px; }
+}
+@media (max-width: 640px) and (max-height: 720px) {
+  .hud-title { display: none; } /* small phones: leave the room to the robot */
+}
+@media (max-height: 440px) {
+  .touch-pad { flex-basis: auto; }
+  .touch-pad button { height: 32px; }
+}
