@@ -11,6 +11,7 @@ import { livePose, simControls, simTelemetry, useStore } from './simStore.js'
 import { inspect } from '../inspect/inspectStore.js'
 import { sampleGround, setActiveTerrain } from './surface.js'
 import { TERRAINS } from './terrainTypes.js'
+import ToolMount from '../tools/ToolMount.jsx'
 import { addTrackMark, clearTrackMarks, TRACK_SPACING } from './trackMarks.js'
 
 const TELEMETRY_INTERVAL = 0.1 // s
@@ -178,5 +179,9 @@ export default function RobotController() {
     }
   }, -3) // before the follow camera (-2) and OrbitControls (-1)
 
-  return <R1Robot ref={robotRef} {...COURSE.start} />
+  return (
+    <R1Robot ref={robotRef} {...COURSE.start}>
+      <ToolMount />
+    </R1Robot>
+  )
 }

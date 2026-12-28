@@ -9,6 +9,9 @@ import Vegetation from './Vegetation.jsx'
 import CourseMarkers from './CourseMarkers.jsx'
 import Puddles from './Puddles.jsx'
 import TrackMarks from './TrackMarks.jsx'
+import FieldEffects from '../tools/FieldEffects.jsx'
+import StubbleStrip from '../tools/StubbleStrip.jsx'
+import ToolCamera from '../tools/ToolCamera.jsx'
 import RobotController from '../sim/RobotController.jsx'
 import { placeOnTerrain } from '../robot/placeOnTerrain.js'
 import { COURSE } from '../sim/obstacleCourse.js'
@@ -54,8 +57,11 @@ export default function TerrainScene({ controlsRef, active = true }) {
     >
       <Lighting />
       <World />
+      <StubbleStrip />
+      <FieldEffects />
       <RobotController />
       <CameraRig controlsRef={controlsRef} target={CAMERA_TARGET} />
+      <ToolCamera />
     </Canvas>
   )
 }

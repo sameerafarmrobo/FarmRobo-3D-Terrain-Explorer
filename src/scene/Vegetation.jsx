@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createRng, fbm2D, smoothstep } from './terrain/noise.js'
 import { TERRAIN_SEED } from './terrain/heightField.js'
+import { registerGrass } from '../tools/grassField.js'
 import { getGroundHeight } from './terrain/terrainDetail.js'
 
 const FIELD_RADIUS = 110
@@ -100,9 +101,11 @@ export default function Vegetation({ terrain = 'rock' }) {
       mesh.setColorAt(i, t.color)
     })
     mesh.count = instances.length
+    mesh.instanceMatrix.clearUpdateRanges()
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     mesh.computeBoundingSphere()
+    return registerGrass(mesh, instances, 0.7) // tools can cut it
   }, [instances])
 
   useEffect(

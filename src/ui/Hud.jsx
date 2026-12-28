@@ -1,7 +1,7 @@
 import './Hud.css'
 import TelemetryPanel from './TelemetryPanel.jsx'
 import SimControls from './SimControls.jsx'
-import ComponentExplorer from '../inspect/ComponentExplorer.jsx'
+import ToolLibrary from '../tools/ToolLibrary.jsx'
 
 /** Overlay on top of the 3D view: branding, live telemetry and simulation controls. */
 export default function Hud({ onResetView }) {
@@ -19,7 +19,9 @@ export default function Hud({ onResetView }) {
         </div>
       </header>
 
-      <ComponentExplorer />
+      <div className="hud-left">
+        <ToolLibrary />
+      </div>
       <TelemetryPanel />
       <SimControls onResetView={onResetView} />
     </div>

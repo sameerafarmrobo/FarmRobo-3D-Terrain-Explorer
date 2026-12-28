@@ -18,6 +18,9 @@ export const SIM_ROBOT = {
   /** Order: front left, front right, rear left, rear right. */
   wheelMounts: WHEELS.map(({ id, x, side }) => ({ id, position: [x, R1.wheelRadius, side * R1.wheelZ] })),
 
+  /** Rear face of the hitch plate, where tools are fitted (src/tools). y: bottom and top of the plate. */
+  rearHitch: { x: -0.767, y: [0.42, 0.62] },
+
   /** Lowest solid points of the body, checked against rocks and ground. [x, y, z] */
   undersidePoints: [
     // Skid plate

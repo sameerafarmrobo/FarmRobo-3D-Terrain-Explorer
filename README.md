@@ -24,6 +24,7 @@ npm run lint
 
 ## Component Explorer and Robot View (terrain simulator page)
 
+- The Component Explorer is shown in Robot View only.
 - `src/robot/robotComponents.js` maps each component to node names in the model. Only components whose nodes
   exist are listed.
 - **Switching to the CAD model:** load the GLB in place of `<R1Model/>` inside `src/robot/R1Robot.jsx` (keep the
@@ -42,3 +43,13 @@ npm run lint
 - `src/robot/FarmRobo.jsx`, `RobotBody.jsx`, `Wheel.jsx` and `robotConfig.js` are the earlier placeholder robot and
   are no longer used.
 - `archive/r1v2-with-rotavator/` keeps the earlier model with the rotavator, its data and dimensions (not used by the app).
+
+## HTP Adjustable Sprayer and water tank
+
+- `public/models/htp-adjustable.glb` is converted from the designers' `HTP-Adjustable.stp` at true size. Its nodes `lift`
+  (height), `armA`/`armB`, `boomA`/`boomB` (horizontal to vertical) and `clampA`/`clampB` (handles) can move.
+- `src/tools/htpSprayer.js` holds the connection points, limits and position on the robot; `sprayerHoses.js` the hose
+  routes (from the reference photo, the CAD has no hoses); `SprayerControls.jsx` the settings in the tool panel.
+- `src/tools/waterTank.js` describes the tank on the robot's rear deck, a separate module. Change `STANDARD_LITRES` or
+  pass `litres` for another size.
+- **Unconfirmed placeholders:** hitch pin height, height adjustment limits, outside dimensions of the tank.

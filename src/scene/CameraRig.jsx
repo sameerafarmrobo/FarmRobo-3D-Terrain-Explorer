@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { livePose, simControls } from '../sim/simStore.js'
+import { viewBackOf } from '../tools/toolRegistry.js'
+import { tools } from '../tools/toolStore.js'
 import { SMALL_SCREEN } from '../inspect/inspectStore.js'
 
 const FOLLOW_TARGET_HEIGHT = 0.65 // look at the robot's mid-height
@@ -23,7 +25,7 @@ function useFreeAreaCentre() {
     const bar = document.querySelector('.hud-controls')
     if (!bar) return // Robot View is open
     const view = canvas.getBoundingClientRect()
-    const above = window.matchMedia(SMALL_SCREEN).matches && document.querySelector('.hud .parts-toggle')
+    const above = window.matchMedia(SMALL_SCREEN).matches && (document.querySelector('.tool-settings') ?? document.querySelector('.hud .parts-toggle'))
     const top = above ? above.getBoundingClientRect().bottom - view.top : 0
     const bottom = bar.getBoundingClientRect().top - view.top
     const goal = (view.height - top - bottom) / 2
@@ -55,7 +57,8 @@ export default function CameraRig({ target, controlsRef }) {
   useFrame((_, dt) => {
     const controls = controlsRef?.current
     if (!controls || !simControls.get().follow) return
-    desired.set(livePose.x, livePose.y + FOLLOW_TARGET_HEIGHT, livePose.z)
+    const back = viewBackOf(tools.get().activeId) // keep a fitted tool in the picture
+    desired.set(livePose.x - Math.cos(livePose.yaw) * back, livePose.y + FOLLOW_TARGET_HEIGHT, livePose.z + Math.sin(livePose.yaw) * back)
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * FOLLOW_SMOOTHING)
     delta.subVectors(desired, controls.target).multiplyScalar(k)
     controls.target.add(delta)

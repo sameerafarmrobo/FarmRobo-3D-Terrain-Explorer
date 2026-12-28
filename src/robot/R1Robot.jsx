@@ -11,8 +11,9 @@ import { placeOnTerrain } from './placeOnTerrain.js'
  * ({ position, rotation }). A controller moves it through the ref:
  *   root       whole robot
  *   wheels[i]  { mount: travel + steering, spin: rolling, arm, strut: suspension }
+ * Children (e.g. a fitted tool) are placed in the robot's frame and move with it.
  */
-export default function R1Robot({ ref, x = 0, z = 0, yaw = 0, fixedPose }) {
+export default function R1Robot({ ref, x = 0, z = 0, yaw = 0, fixedPose, children }) {
   const pose = useMemo(() => fixedPose ?? placeOnTerrain(x, z, yaw), [fixedPose, x, z, yaw])
   const root = useRef()
 
@@ -39,6 +40,7 @@ export default function R1Robot({ ref, x = 0, z = 0, yaw = 0, fixedPose }) {
     <group ref={root} name="farmrobo" position={pose.position} rotation={pose.rotation}>
       <R1Model />
       <ComponentHighlighter robotRef={root} />
+      {children}
     </group>
   )
 }

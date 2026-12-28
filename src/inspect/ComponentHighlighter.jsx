@@ -22,7 +22,9 @@ export default function ComponentHighlighter({ robotRef }) {
 
     let last = ''
     const update = () => {
-      const { hoveredId, selectedId } = inspect.get()
+      const { view, ...picked } = inspect.get()
+      // The list exists only in Robot View; a selection made there is kept but not shown on the terrain
+      const { hoveredId, selectedId } = view === 'robot' ? picked : { hoveredId: null, selectedId: null }
       const key = `${hoveredId}|${selectedId}`
       if (key === last) return
       last = key
