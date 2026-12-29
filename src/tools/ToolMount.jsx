@@ -2,68 +2,41 @@ import { Suspense, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { SIM_ROBOT } from '../robot/simRobot.js'
-import { simControls, useStore } from '../sim/simStore.js'
-import { sampleGround, sampleSurface } from '../sim/surface.js'
+import { livePose, simControls, useStore } from '../sim/simStore.js'
+import { sampleGround } from '../sim/surface.js'
 import { clearFieldWork, laySoil, ROW_STEP, soilRow } from './fieldWork.js'
 import { regrowGrass } from './grassField.js'
-import { pieces, once, TOOL_COLORS as C } from './buildGeometry.js'
-import Parts from './Parts.jsx'
 import { toolMotion } from './toolMotion.js'
 import { soilColor, workGrass } from './toolWork.js'
 import { TOOLS } from './toolRegistry.js'
 import { tools } from './toolStore.js'
+import { nearClearedRock } from '../scene/rocks/rockField.js'
 
 const LIFT_LIMITS = [-0.12, 0.34] // m the linkage can lower / raise a tool
 const REVERSE_LIFT = 0.14
-const ROCK_CLEARANCE = 0.12
-const LINK_X = 0.2 // headstock distance behind the hitch plate (all linkage tools)
-const LINKS = [
-  { hitchY: 0.455, toolY: 0.37, z: -0.115 },
-  { hitchY: 0.455, toolY: 0.37, z: 0.115 },
-  { hitchY: 0.59, toolY: 0.6, z: 0 },
-]
 
-const linkParts = once(() =>
-  pieces()
-    .box([LINK_X, 0.034, 0.02], [-LINK_X / 2, 0, 0], C.black)
-    .cyl(0.024, 0.032, [0, 0, 0], 'z', C.dark)
-    .cyl(0.024, 0.032, [-LINK_X, 0, 0], 'z', C.dark)
-    .cyl(0.009, 0.06, [0, 0, 0], 'z', C.steel, { finish: 'metal' })
-    .cyl(0.009, 0.06, [-LINK_X, 0, 0], 'z', C.steel, { finish: 'metal' })
-    .build(),
-)
-
-const hit = { rockId: null }
-
-/** Lift (m) that keeps the tool on the soil, or carries it over a rock in its way. */
+/** How far (m) the soil under the tool is above the ground plane of the robot. */
 function groundLift(mount, { halfWidth, front, back }) {
   let soil = 0
   let n = 0
-  let rock = -Infinity
   for (let x = front; x >= back - 1e-6; x -= (front - back) / 4) {
     for (const f of [-1, -0.5, 0, 0.5, 1]) {
       const p = mount.localToWorld(new THREE.Vector3(x, 0, f * halfWidth))
       soil += sampleGround(p.x, p.z) - p.y
       n++
-      const top = sampleSurface(p.x, p.z, hit) - p.y
-      if (hit.rockId) rock = Math.max(rock, top)
     }
   }
-  soil /= n
-  const overRock = rock > soil + 0.02
-  return { lift: overRock ? rock + ROCK_CLEARANCE : soil, overRock }
+  return soil / n
 }
 
 /**
  * Rear mounting position of the robot. Rendered inside the robot, it holds the active tool:
  * origin on the ground below the rear face of the hitch plate, -X pointing backwards.
- * Linkage tools follow the ground and are raised over rocks and in reverse.
+ * Tools with a lift follow the ground and are raised in reverse.
  */
 function MountedTool({ tool }) {
-  const { Model, Carrier, work, follow } = tool
+  const { Model, Carrier, work, follow, mechanism } = tool
   const mount = useRef()
-  const lifted = useRef()
-  const links = useRef([])
   const memory = useRef({ last: null, lift: null, sinceRow: 0, row: null, reversing: false })
 
   useFrame((_, delta) => {
@@ -81,35 +54,27 @@ function MountedTool({ tool }) {
     const speed = dt > 0 ? step / dt : 0
     const moving = dt > 0 && travel / dt > 0.02
 
-    let overRock = false
     if (follow) {
-      const target = groundLift(m, follow)
-      overRock = target.overRock
       if (speed < -0.02) state.reversing = true
       else if (speed > 0.02) state.reversing = false
-      const goal = THREE.MathUtils.clamp(target.lift + (state.reversing ? REVERSE_LIFT : 0), ...LIFT_LIMITS)
+      const goal = THREE.MathUtils.clamp(groundLift(m, follow) + (state.reversing ? REVERSE_LIFT : 0), ...LIFT_LIMITS)
       state.lift = state.lift === null || jumped ? goal : goal + (state.lift - goal) * Math.exp(-dt * (goal > state.lift ? 14 : 7))
-      lifted.current.position.y = state.lift
-      LINKS.forEach(({ hitchY, toolY }, i) => {
-        const rise = hitchY - (toolY + state.lift)
-        links.current[i].rotation.z = Math.atan2(rise, LINK_X)
-        links.current[i].scale.x = Math.hypot(rise, LINK_X) / LINK_X
-      })
     }
 
-    const lowered = (!overRock || work?.offGround) && !state.reversing
+    const lowered = !state.reversing
     const smooth = (from, to, rate) => to + (from - to) * Math.exp(-dt * rate)
     toolMotion.dt = dt
     toolMotion.step = step
     toolMotion.power = smooth(toolMotion.power, moving ? 1 : 0, 5)
     toolMotion.engaged = lowered ? smooth(toolMotion.engaged, 1, 10) : 0
+    mechanism?.({ lift: state.lift, step, engaged: lowered })
     if (!work) return
 
     if (jumped || !lowered) state.row = null
     if (step <= 0 || !moving || !lowered) return
     const terrain = simControls.get().terrain
     const c = {
-      at: (x, y, z) => lifted.current.localToWorld(new THREE.Vector3(x, y, z)),
+      at: (x, y, z) => m.localToWorld(new THREE.Vector3(x, y, z)),
       dirX: ahead.x, dirZ: ahead.z, speed, dt, terrain,
     }
     work.everyFrame?.(c)
@@ -126,17 +91,9 @@ function MountedTool({ tool }) {
 
   return (
     <group ref={mount} name="toolMount" position={[SIM_ROBOT.rearHitch.x, 0, 0]}>
-      {follow &&
-        LINKS.map(({ hitchY, z }, i) => (
-          <group key={i} ref={(g) => { links.current[i] = g }} position={[0, hitchY, z]}>
-            <Parts of={linkParts()} />
-          </group>
-        ))}
-      <group ref={lifted}>
-        <Suspense fallback={null}>
-          <Model />
-        </Suspense>
-      </group>
+      <Suspense fallback={null}>
+        <Model />
+      </Suspense>
       {Carrier && (
         <group position={[-SIM_ROBOT.rearHitch.x, 0, 0]}>
           <Carrier />
@@ -160,6 +117,18 @@ export default function ToolMount() {
     toolMotion.power = 0
     toolMotion.engaged = 0
   }, [activeId])
+
+  const lastReset = useRef(resetCount)
+
+  // Tools work a field without rocks. When the tool is removed the rocks come back, at the next
+  // reset if the robot stands where one would appear.
+  useEffect(() => {
+    const { terrain, pathCleared } = simControls.get()
+    const atStart = lastReset.current !== resetCount // livePose may not be updated yet
+    lastReset.current = resetCount
+    const cleared = !!activeId || (pathCleared && !atStart && nearClearedRock(livePose.x, livePose.z, 1.8, terrain))
+    if (cleared !== pathCleared) simControls.set({ pathCleared: cleared })
+  }, [activeId, resetCount])
 
   return activeId ? <MountedTool key={activeId} tool={TOOLS[activeId]} /> : null
 }

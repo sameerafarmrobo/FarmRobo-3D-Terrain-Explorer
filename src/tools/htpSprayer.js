@@ -1,5 +1,5 @@
 import { createStore } from '../sim/simStore.js'
-import { SIM_ROBOT } from '../robot/simRobot.js'
+import { LOW_PIN } from './hitch.js'
 
 // HTP Adjustable Sprayer: measurements read from HTP-Adjustable.stp, in metres.
 // "Tool points" are in the frame of the converted model: origin on the lower hitch pin,
@@ -7,14 +7,8 @@ import { SIM_ROBOT } from '../robot/simRobot.js'
 
 export const MODEL_URL = '/models/htp-adjustable.glb'
 
-/**
- * Lower hitch pin on the robot, in the ToolMount frame. The pins rest against the rear face of
- * the hitch plate (pin radius 11 mm) and are centred on it (the CAD pins are 170 mm apart).
- * PLACEHOLDER: the pin height on the real robot is not confirmed yet.
- */
-const PIN_SPACING = 0.17
-const [plateBottom, plateTop] = SIM_ROBOT.rearHitch.y
-export const MOUNT = [-0.011, (plateBottom + plateTop - PIN_SPACING) / 2, 0]
+/** Lower hitch pin on the robot, in the ToolMount frame. */
+export const MOUNT = LOW_PIN
 
 /** Each arm turns about the axis of its toothed disc, 18 degrees per tooth. */
 export const ARM_STEP = 18

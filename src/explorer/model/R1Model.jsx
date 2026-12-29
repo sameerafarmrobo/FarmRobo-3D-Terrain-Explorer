@@ -1,12 +1,11 @@
 import { memo, useMemo } from 'react'
 import * as THREE from 'three'
-import { R1, STRUT, WHEELS } from './parts.js'
+import { HITCH, R1, STRUT, WHEELS } from './parts.js'
 import {
   coilSpring,
   frontTrim,
   loft,
   logoTexture,
-  plate,
   taperedBox,
   treadLugs,
   tyreCarcass,
@@ -51,7 +50,28 @@ const BROW = frontTrim(
   0.045,
 )
 const MAST = taperedBox({ y: 0.6, x: [-0.1, 0.085], z: 0.115 }, { y: 1.11, x: [-0.085, -0.005], z: 0.1 })
-const HITCH_PLATE = plate([[-0.745, 0.42], [-0.7, 0.42], [-0.59, 0.53], [-0.59, 0.6], [-0.745, 0.6]], 0.014)
+
+/** Steel sheet in the XY plane, centred on z, with round holes [x, y, r] and openings (outlines). */
+function cutSheet(outline, thickness, round, openings = []) {
+  const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))
+  for (const [x, y, r] of round) shape.holes.push(new THREE.Path().absarc(x, y, r, 0, Math.PI * 2, true))
+  for (const o of openings) shape.holes.push(new THREE.Path(o.map(([x, y]) => new THREE.Vector2(x, y))))
+  const g = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 16 })
+  return g.translate(0, 0, -thickness / 2)
+}
+// Rear hitch, from the lower tool pin (see HITCH)
+const HITCH_MAST = cutSheet(
+  [[-0.022, -0.05], [0.09, -0.05], [0.09, 0.375], [0.05, 0.43], [0.008, 0.43], [-0.004, 0.405], [-0.004, 0.215], [-0.022, 0.2]],
+  0.008,
+  [...HITCH.holes.map(([x, y]) => [x, y, 0.0075]), [0, 0, 0.0115], [0, HITCH.spacing, 0.0115]],
+  [[[0.014, 0.05], [0.07, 0.05], [0.07, 0.14], [0.014, 0.14]]],
+)
+const HITCH_POST = cutSheet(
+  [[0.084, -0.005], [0.1, 0], [0.14, 0.09], [0.165, 0.116], [0.165, 0.28], [0.084, 0.28]],
+  0.006,
+  [],
+  [[[0.115, 0.21], [0.137, 0.21], [0.137, 0.25], [0.115, 0.25]], [[0.115, 0.14], [0.137, 0.14], [0.137, 0.185], [0.115, 0.185]]],
+)
 const TYRE = tyreCarcass(R1.wheelRadius, R1.wheelWidth)
 const LUGS = treadLugs(R1.wheelRadius, R1.wheelWidth, 12)
 const SPRING = coilSpring(0.03, 0.2, 7, 0.006)
@@ -175,10 +195,34 @@ function Structure() {
       <Beam from={[-0.592, 0.655, -0.27]} to={[-0.592, 0.655, 0.27]} r={0.008} color={C.black} />
       {/* Rear hitch: no tool attached */}
       <group name="rearHitch">
-        {SIDES.map((s) => (
-          <Geo key={s} geometry={HITCH_PLATE} color={C.dark} position={[0, 0, s * 0.085]} />
-        ))}
-        <Box size={[0.022, 0.2, 0.28]} color={C.black} position={[-0.756, 0.52, 0]} />
+        <group position={[HITCH.x, HITCH.lowPin, 0]}>
+          {/* Mast: two plates with the lift actuator of the tool between them */}
+          {SIDES.map((s) => (
+            <group key={s}>
+              <Geo geometry={HITCH_MAST} color={C.dark} position={[0, 0, s * 0.062]} />
+              {HITCH.holes.slice(1).map(([x, y]) => (
+                <mesh key={y} position={[x, y, s * 0.067]}>
+                  <torusGeometry args={[0.0105, 0.003, 8, 24]} />
+                  <Mat color={C.black} />
+                </mesh>
+              ))}
+              {/* Post from the deck down past the frame rail */}
+              {[0.135, 0.195].map((z) => (
+                <Geo key={z} geometry={HITCH_POST} color={C.dark} position={[0, 0, s * z]} />
+              ))}
+              <Box size={[0.006, 0.285, 0.066]} color={C.dark} position={[0.087, 0.1375, s * 0.165]} />
+            </group>
+          ))}
+          <Box size={[0.006, 0.08, 0.132]} color={C.dark} position={[0.087, 0.195, 0]} />
+          <Box size={[0.006, 0.075, 0.132]} color={C.dark} position={[0.087, -0.0125, 0]} />
+          <Box size={[0.06, 0.006, 0.116]} color={C.dark} position={[0.042, 0.044, 0]} />
+          {/* Cross members that tie the mast to the posts */}
+          <Box size={[0.04, 0.05, 0.4]} color={C.dark} position={[0.112, 0.25, 0]} />
+          <Box size={[0.04, 0.05, 0.4]} color={C.dark} position={[0.112, 0.145, 0]} />
+          {/* Power take-off for tools with a drive shaft */}
+          <Cyl r={0.034} h={0.05} color={C.black} position={[0.115, HITCH.shaftY, 0]} rotation={ALONG_X} />
+          <Cyl r={0.013} h={0.09} seg={12} color={C.metal} metal={0.6} rough={0.35} position={[0.045, HITCH.shaftY, 0]} rotation={ALONG_X} />
+        </group>
       </group>
       {/* Mast with rear rails and crossbar */}
       <group name="sensorMast">

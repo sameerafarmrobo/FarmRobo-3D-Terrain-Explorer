@@ -123,9 +123,22 @@ function createCourseRocks(rocks, terrainId) {
   })
 }
 
+const FIELD_MARGIN = 3 // m beside the corridor that is also cleared for field work
+
+/** Rocks a farmer would have cleared before working the field: those on and beside the test path. */
+const isCleared = ({ id, course, position: [x, , z] }) => (course ? !id.startsWith('B') : insideCorridor(x, z, FIELD_MARGIN))
+
 const layoutCache = new Map()
-/** Every rock instance for a terrain: { id, variant, color, position, rotation, scale, course? }. */
-export function getRockLayout(terrainId = DEFAULT_TERRAIN) {
+/**
+ * Every rock instance for a terrain: { id, variant, color, position, rotation, scale, course? }.
+ * `cleared`: the layout while a tool is fitted, without the rocks on and beside the test path.
+ */
+export function getRockLayout(terrainId = DEFAULT_TERRAIN, cleared = false) {
+  if (cleared) {
+    const key = `${terrainId} cleared`
+    if (!layoutCache.has(key)) layoutCache.set(key, getRockLayout(terrainId).filter((r) => !isCleared(r)))
+    return layoutCache.get(key)
+  }
   if (!layoutCache.has(terrainId)) {
     const rocks = []
     createCourseRocks(rocks, terrainId)
@@ -198,10 +211,15 @@ function bakeRock(rock, geometry) {
 }
 
 const collisionCache = new Map()
-function getRockCollision(terrainId) {
-  if (collisionCache.has(terrainId)) return collisionCache.get(terrainId)
+function getRockCollision(terrainId, cleared = false) {
+  const cacheKey = cleared ? `${terrainId} cleared` : terrainId
+  if (collisionCache.has(cacheKey)) return collisionCache.get(cacheKey)
   const geometries = getRockGeometries()
-  const baked = getRockLayout(terrainId).map((rock) => bakeRock(rock, geometries[rock.variant]))
+  let baked
+  if (cleared) {
+    const left = new Set(getRockLayout(terrainId, true).map((r) => r.id))
+    baked = getRockCollision(terrainId).baked.filter((r) => left.has(r.id))
+  } else baked = getRockLayout(terrainId).map((rock) => bakeRock(rock, geometries[rock.variant]))
   const buckets = new Map()
   for (const r of baked) {
     for (let bx = Math.floor(r.minX / BUCKET); bx <= Math.floor(r.maxX / BUCKET); bx++) {
@@ -213,7 +231,7 @@ function getRockCollision(terrainId) {
     }
   }
   const result = { baked, buckets }
-  collisionCache.set(terrainId, result)
+  collisionCache.set(cacheKey, result)
   return result
 }
 
@@ -241,12 +259,17 @@ function sampleRock(r, x, z) {
   return (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w
 }
 
+/** True if one of the rocks that are cleared for field work lies within `distance` of (x, z). */
+export function nearClearedRock(x, z, distance, terrainId = DEFAULT_TERRAIN) {
+  return getRockLayout(terrainId).some((r) => isCleared(r) && Math.hypot(r.position[0] - x, r.position[2] - z) < distance)
+}
+
 /**
  * Highest rock surface at (x, z), or -Infinity if no rock is there.
  * `out.rockId` receives the id of the rock that was hit (or null).
  */
-export function getRockHeight(x, z, out, terrainId = DEFAULT_TERRAIN) {
-  const list = getRockCollision(terrainId).buckets.get(bucketKey(Math.floor(x / BUCKET), Math.floor(z / BUCKET)))
+export function getRockHeight(x, z, out, terrainId = DEFAULT_TERRAIN, cleared = false) {
+  const list = getRockCollision(terrainId, cleared).buckets.get(bucketKey(Math.floor(x / BUCKET), Math.floor(z / BUCKET)))
   let best = -Infinity
   let id = null
   if (list) {

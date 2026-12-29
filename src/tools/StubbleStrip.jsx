@@ -3,7 +3,6 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createRng } from '../scene/terrain/noise.js'
 import { getGroundHeight } from '../scene/terrain/terrainDetail.js'
-import { getRockHeight } from '../scene/rocks/rockField.js'
 import { COURSE } from '../sim/obstacleCourse.js'
 import { simControls, useStore } from '../sim/simStore.js'
 import { registerGrass } from './grassField.js'
@@ -37,7 +36,6 @@ function plant(terrain) {
       const y = getGroundHeight(terrain, px, pz)
       const h = 0.13 + rng() * 0.12
       const values = { x: px, y, z: pz, h, turn: rng() * 6.28, mix: rng() }
-      if (getRockHeight(px, pz, {}, terrain) > y) continue
       list.push(values)
     }
   }

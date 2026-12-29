@@ -27,6 +27,7 @@ export const simControls = createStore({
   mode: 'course', // 'course' (autopilot on the test path) | 'manual' (keyboard)
   terrain: DEFAULT_TERRAIN, // 'rock' | 'sand' | 'mud' | 'grass'
   steeringMode: VEHICLE_CONFIG.steeringMode,
+  pathCleared: false, // no rocks on and beside the test path: while a tool is fitted
   follow: true, // camera follows the robot
 })
 

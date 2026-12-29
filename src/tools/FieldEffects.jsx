@@ -102,7 +102,7 @@ function Pieces({ kind, color, castShadow, children }) {
   )
 }
 
-const SEED = new THREE.Color('#f0c65a')
+const SEED = new THREE.Color('#c9565f')
 const CLIPPING = new THREE.Color('#a9a552')
 
 // ---- Mist and dust ---------------------------------------------------------------------

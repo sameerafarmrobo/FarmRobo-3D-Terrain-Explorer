@@ -1,5 +1,6 @@
 import { getGroundHeight } from '../scene/terrain/terrainDetail.js'
 import { getRockHeight } from '../scene/rocks/rockField.js'
+import { simControls } from './simStore.js'
 import { DEFAULT_TERRAIN } from './terrainTypes.js'
 
 // The active terrain type, shared by physics sampling and rendering helpers.
@@ -22,7 +23,7 @@ const rockHit = { rockId: null }
  */
 export function sampleSurface(x, z, out) {
   const ground = sampleGround(x, z, activeTerrain)
-  const rock = getRockHeight(x, z, rockHit, activeTerrain)
+  const rock = getRockHeight(x, z, rockHit, activeTerrain, simControls.get().pathCleared)
   if (rock > ground) {
     if (out) out.rockId = rockHit.rockId
     return rock

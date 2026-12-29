@@ -1,97 +1,134 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { arcOutline, once, pieces, TOOL_COLORS as C } from '../buildGeometry.js'
+import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import { once, pieces, TOOL_COLORS as C } from '../buildGeometry.js'
+import { actuatorPin, LOW_PIN } from '../hitch.js'
 import Parts from '../Parts.jsx'
-import { headstock } from './headstock.js'
+import { EYE_FRONT, JOINT_FRONT, JOINT_REAR, ROTAVATOR_URL, rotavatorPose } from '../rotavatorUnit.js'
 import { toolMotion } from '../toolMotion.js'
 
-const PAINT = C.orange
-const ROTOR = { x: -0.46, y: 0.135, r: 0.17 }
-const HALF = 0.4
-const SIDES = [-1, 1]
+useGLTF.preload(ROTAVATOR_URL, false, false)
 
-const frame = once(() => {
-  const p = headstock(pieces(), { to: [-0.46, 0.36], color: PAINT })
-  // Hood: curved sheet over the rotor, with a folded front lip and stiffening ribs
-  p.plate(arcOutline(ROTOR.x, ROTOR.y, 0.2, 18, 128, 0.008), HALF * 2, 0, PAINT)
-  for (const z of [-0.27, -0.135, 0.135, 0.27]) p.plate(arcOutline(ROTOR.x, ROTOR.y, 0.208, 30, 124, 0.012), 0.014, z, C.dark)
-  p.box([0.03, 0.02, HALF * 2], [ROTOR.x + 0.192, 0.195, 0], C.dark)
-  // Main tube and gearbox with cooling fins
-  p.cyl(0.036, HALF * 2 - 0.02, [-0.46, 0.365, 0], 'z', C.dark)
-  p.tapered({ y: 0.35, x: [-0.56, -0.36], z: 0.08 }, { y: 0.49, x: [-0.535, -0.385], z: 0.06 }, C.dark)
-  for (const y of [0.4, 0.425, 0.45]) p.box([0.2, 0.007, 0.16], [-0.46, y, 0], C.black)
-  p.cyl(0.05, 0.03, [-0.46, 0.5, 0], 'y', C.steel, { finish: 'metal' })
-  p.cyl(0.013, 0.03, [-0.46, 0.525, 0], 'y', C.black)
-  p.cyl([0.042, 0.034], 0.06, [-0.34, 0.425, 0], 'x', C.black)
-  for (const s of SIDES) {
-    // Side plate, following the hood
-    const outline = [...arcOutline(ROTOR.x, ROTOR.y, 0.205, 0, 180, 0.2).slice(0, 19), [ROTOR.x - 0.17, 0.13], [ROTOR.x - 0.05, 0.095], [ROTOR.x + 0.05, 0.095], [ROTOR.x + 0.17, 0.13]]
-    p.plate(outline, 0.009, s * HALF, PAINT)
-    p.cyl(0.042, 0.03, [ROTOR.x, ROTOR.y, s * (HALF + 0.012)], 'z', C.dark)
-    p.cyl(0.02, 0.045, [ROTOR.x, ROTOR.y, s * (HALF + 0.015)], 'z', C.steel, { finish: 'metal' })
-    // Adjustable depth skid
-    p.tube([[-0.24, 0.12, s * 0.425], [-0.27, 0.035, s * 0.425], [-0.36, 0.008, s * 0.425], [-0.56, 0.008, s * 0.425], [-0.65, 0.04, s * 0.425]], 0.011, C.dark)
-    p.beam([-0.4, 0.01, s * 0.425], [-0.4, 0.2, s * 0.425], [0.03, 0.01], C.dark)
-    // Levelling-board spring rod
-    p.beam([-0.5, 0.4, s * 0.2], [-0.7, 0.3, s * 0.2], 0.007, C.steel, { finish: 'metal' })
-    for (let i = 0; i < 6; i++) p.ring(0.016, 0.0035, [-0.57 - i * 0.0143, 0.365 - i * 0.0072, s * 0.2], 'x', C.black)
-  }
-  // Side drive case
-  p.plate([[-0.51, 0.1], [-0.41, 0.1], [-0.395, 0.15], [-0.415, 0.39], [-0.505, 0.39], [-0.525, 0.15]], 0.045, -HALF - 0.032, C.dark)
-  for (const [x, y] of [[-0.5, 0.12], [-0.42, 0.12], [-0.5, 0.37], [-0.42, 0.37], [-0.51, 0.25], [-0.41, 0.25]]) p.cyl(0.006, 0.01, [x, y, -HALF - 0.058], 'z', C.steel, { finish: 'metal' })
-  // Rear levelling board, swung up so that the rotor can be seen working
-  p.plate([[-0.585, 0.294], [-0.68, 0.3], [-0.76, 0.268], [-0.764, 0.276], [-0.682, 0.31], [-0.585, 0.304]], HALF * 2 - 0.02, 0, PAINT)
-  p.cyl(0.009, HALF * 2, [-0.584, 0.299, 0], 'z', C.black)
-  return p.build()
-})
+const ROTOR_SPEED = 15 // rad/s, chosen to look right; the real speed is not confirmed
 
-/** L-shaped blade in the XY plane, pointing down, with its foot turned along z. */
-const BLADE = [[-0.014, -0.035], [0.012, -0.035], [0.017, -0.09], [0.012, -0.135], [-0.004, -0.166], [-0.03, -0.17], [-0.02, -0.14], [-0.012, -0.09]]
+// ---- Blade cover -----------------------------------------------------------------------
+// Not in the STP file. Measured from the designers' drawing, which was calibrated on ten points
+// that are also in the CAD (accurate to about 6 mm). CAD millimetres: x backwards, y sideways, z up.
+const STEEL = '#3d3a35' // slightly warm, because the sky lights it blue
+const BOLT = '#8b8d8f'
+const SHEET = 0.003
+const WIDTH = 482 // half
+const SEAM = 310 // where the bolted-on end sheets begin
+const FRONT = 475
+const REAR_TOP = [675, -74]
+const REAR_BOTTOM = [778, -258]
+const NECK = { x: 626, y: 50 } // opening around the gearbox
+const SLOT = 21 // half width of the gap between the halves; the tine of the CAD passes through it
 
-const rotor = once(() => {
+const X = (x) => -(x + 40) / 1000
+const Y = (z) => (z + 75) / 1000
+
+/** Flat sheet with the outline [along, across] in mm; `along` runs from `at` in direction (dx, dy). */
+function sheet(outline, at, [dx, dy]) {
+  const shape = new THREE.Shape(outline.map(([a, b]) => new THREE.Vector2(a / 1000, b / 1000)))
+  const g = new THREE.ExtrudeGeometry(shape, { depth: SHEET, bevelEnabled: false })
+  const along = new THREE.Vector3(dx, dy, 0).normalize()
+  const across = new THREE.Vector3(0, 0, 1)
+  return g.applyMatrix4(new THREE.Matrix4().makeBasis(along, across, along.clone().cross(across)).setPosition(...at, 0))
+}
+
+const cover = once(() => {
   const p = pieces()
-  p.cyl(0.026, HALF * 2 - 0.02, [0, 0, 0], 'z', C.dark)
-  const flanges = [-0.33, -0.22, -0.11, 0, 0.11, 0.22, 0.33]
-  flanges.forEach((z, k) => {
-    p.cyl(0.055, 0.008, [0, 0, z], 'z', C.dark)
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + k * 0.38
-      const side = i % 2 ? 1 : -1
-      const rot = [0, 0, a]
-      const turn = (x, y) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
-      const at = (x, y, dz) => [...turn(x, y), z + dz]
-      p.plate(BLADE, 0.007, 0, C.worn, { at: [0, 0, z + side * 0.008], rot, finish: 'metal' })
-      p.box([0.034, 0.006, 0.048], at(-0.018, -0.166, side * 0.03), C.steel, { rot: [0, 0, a + 0.15], finish: 'metal' })
-      p.cyl(0.0055, 0.022, at(0, -0.045, side * 0.006), 'z', C.steel, { seg: 6, finish: 'metal' })
+  const slope = Math.hypot(REAR_BOTTOM[0] - REAR_TOP[0], REAR_BOTTOM[1] - REAR_TOP[1])
+  const down = [X(REAR_BOTTOM[0]) - X(REAR_TOP[0]), Y(REAR_BOTTOM[1]) - Y(REAR_TOP[1])]
+  const tilt = Math.atan2(down[1], down[0]) + Math.PI / 2 // of the bolts, square to the rear sheet
+  const top = [X(FRONT), Y(REAR_TOP[1])]
+  const back = [X(REAR_TOP[0]), Y(REAR_TOP[1])]
+  const depth = REAR_TOP[0] - FRONT
+  const neck = NECK.x - FRONT
+  for (const s of [-1, 1]) {
+    const side = (points) => points.map(([a, b]) => [a, s * b])
+    p.add(sheet(side([[0, NECK.y], [neck, NECK.y], [neck, 1], [depth, 1], [depth, SEAM - 1], [0, SEAM - 1]]), top, [-1, 0]), STEEL)
+    p.add(sheet(side([[0, SEAM + 1], [depth, SEAM + 1], [depth, WIDTH], [0, WIDTH]]), top, [-1, 0]), STEEL)
+    p.add(sheet(side([[0, SLOT], [slope, SLOT], [slope, SEAM - 1], [0, SEAM - 1]]), back, down), STEEL)
+    p.add(sheet(side([[0, SEAM + 1], [slope, SEAM + 1], [slope, WIDTH], [0, WIDTH]]), back, down), STEEL)
+    // Raised straps
+    const z = (s * 167) / 1000
+    const y = Y(REAR_TOP[1]) + 0.002
+    for (const x of [500, 633]) p.box([0.034, 0.004, 0.045], [X(x), y, z], STEEL)
+    for (const x of [517, 616]) p.box([0.004, 0.022, 0.045], [X(x), y + 0.009, z], STEEL)
+    p.box([0.103, 0.004, 0.045], [X(566.5), y + 0.018, z], STEEL)
+    // Bolt heads
+    for (const b of [320, 459]) for (const x of [489, 636]) p.cyl(0.0075, 0.006, [X(x), Y(REAR_TOP[1]) + 0.003, (s * b) / 1000], 'y', BOLT, { finish: 'metal', seg: 6 })
+    for (const [b, ts] of [[40, [0.38, 0.81]], [325, [0.13, 0.87]], [468, [0.13, 0.87]]]) {
+      for (const t of ts) p.cyl(0.0075, 0.006, [back[0] + down[0] * t - 0.0026, back[1] + down[1] * t + 0.0015, (s * b) / 1000], 'y', BOLT, { finish: 'metal', seg: 6, rot: [0, 0, tilt - Math.PI / 2] })
     }
-  })
-  return p.build()
-})
-
-const shaft = once(() => {
-  const p = pieces().cyl(0.017, 0.3, [0, 0, 0], 'x', C.steel, { finish: 'metal' })
-  for (const s of SIDES) {
-    p.box([0.045, 0.05, 0.02], [s * 0.135, 0, 0], C.black)
-    p.box([0.045, 0.02, 0.05], [s * 0.115, 0, 0], C.black)
   }
-  p.cyl(0.028, 0.17, [0, 0, 0], 'x', '#e8b51f')
   return p.build()
 })
 
+// ---- Drive shaft from the robot to the gearbox: on the field photo, not in the STP file ----
+const SHAFT_SPEED = 22 // rad/s, chosen to look right
+
+const yoke = (p, x, out) => {
+  for (const s of [-1, 1]) p.box([0.045, 0.012, 0.03], [x + out * 0.016, s * 0.021, 0], C.black).box([0.045, 0.03, 0.012], [x - out * 0.016, 0, s * 0.021], C.black)
+  return p.cyl(0.007, 0.052, [x, 0, 0], 'y', C.steel, { finish: 'metal' }).cyl(0.007, 0.052, [x, 0, 0], 'z', C.steel, { finish: 'metal' })
+}
+/** Robot half: joint and the black sleeve. Origin in the joint, -X towards the tool. */
+const sleeve = once(() => yoke(pieces(), 0, -1).cyl(0.026, 0.2, [-0.135, 0, 0], 'x', C.rubber, { finish: 'rubber' }).cyl(0.018, 0.024, [0.03, 0, 0], 'x', C.black).build())
+/** Tool half: joint, its collar on the gearbox shaft, and the bar that slides in the sleeve. */
+const bar = once(() => yoke(pieces(), 0, 1).cyl(0.011, 0.22, [0.13, 0, 0], 'x', C.worn, { finish: 'metal', seg: 6 }).build())
+const collar = once(() => pieces().cyl(0.022, 0.045, [-0.032, 0, 0], 'x', C.black).build())
+
+/** Rotavator from the CAD file: parallel arms, lift actuator, turning blades; cover from the drawing. */
 export default function Rotavator() {
-  const spin = useRef()
-  const drive = useRef()
+  const { scene } = useGLTF(ROTAVATOR_URL, false, false)
+  const nodes = useRef(null)
+  const shield = useRef()
+  const shaft = useRef([])
+
+  useLayoutEffect(() => {
+    scene.traverse((o) => {
+      if (o.isMesh) o.castShadow = o.receiveShadow = true
+    })
+    const node = (name) => scene.getObjectByName(name)
+    const rod = node('actuatorRod')
+    const rear = node('rear')
+    rod.userData.drawn ??= rod.position.clone()
+    rear.userData.drawn ??= rear.position.clone()
+    nodes.current = { rod, rear, rotor: node('rotor'), actuator: node('actuator'), arms: [node('armsTop'), node('armsBottom')] }
+  }, [scene])
+
   useFrame(() => {
-    spin.current.rotation.z -= toolMotion.power * toolMotion.dt * 13
-    drive.current.rotation.x += toolMotion.power * toolMotion.dt * 24
+    const { rod, rear, rotor, actuator, arms } = nodes.current
+    const { angle, back, up } = rotavatorPose
+    arms.forEach((a) => { a.rotation.z = -angle })
+    rear.position.copy(rear.userData.drawn)
+    rear.position.x += back
+    rear.position.y += up
+    shield.current.position.set(back, up, 0)
+    actuator.position.set(EYE_FRONT.x, EYE_FRONT.y, 0)
+    actuator.rotation.z = rotavatorPose.actuator
+    const joint = [JOINT_REAR[0] + back, JOINT_REAR[1] + up]
+    const slope = Math.atan2(JOINT_FRONT[1] - joint[1], JOINT_FRONT[0] - joint[0])
+    const [front, rearHalf, end] = shaft.current
+    rearHalf.position.set(...joint, 0)
+    end.position.set(...joint, 0)
+    front.rotation.z = rearHalf.rotation.z = slope
+    ;[front.children[0], rearHalf.children[0]].forEach((g) => { g.rotation.x += toolMotion.power * toolMotion.dt * SHAFT_SPEED })
+    rod.position.copy(rod.userData.drawn).multiplyScalar(rotavatorPose.stretch)
+    rotor.rotation.z -= toolMotion.power * toolMotion.dt * ROTOR_SPEED
   })
+
   return (
-    <>
-      <Parts of={frame()} />
-      <Parts ref={spin} of={rotor()} position={[ROTOR.x, ROTOR.y, 0]} />
-      <group position={[-0.17, 0.455, 0]} rotation={[0, 0, 0.17]}>
-        <Parts ref={drive} of={shaft()} />
-      </group>
-    </>
+    <group position={LOW_PIN} dispose={null}>
+      <primitive object={scene} />
+      <Parts ref={shield} of={cover()} />
+      <Parts of={actuatorPin()} position={[EYE_FRONT.x, EYE_FRONT.y, 0]} />
+      <group ref={(g) => { shaft.current[0] = g }} position={[...JOINT_FRONT, 0]}><Parts of={sleeve()} /></group>
+      <group ref={(g) => { shaft.current[1] = g }}><Parts of={bar()} /></group>
+      <Parts ref={(g) => { shaft.current[2] = g }} of={collar()} />
+    </group>
   )
 }

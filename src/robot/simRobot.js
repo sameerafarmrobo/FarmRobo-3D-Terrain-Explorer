@@ -1,4 +1,4 @@
-import { R1, STRUT, WHEELS } from '../explorer/model/parts.js'
+import { HITCH, R1, STRUT, WHEELS } from '../explorer/model/parts.js'
 
 /**
  * Dimensions (metres) the vehicle simulation needs, taken from the R1V2 model so the
@@ -18,8 +18,8 @@ export const SIM_ROBOT = {
   /** Order: front left, front right, rear left, rear right. */
   wheelMounts: WHEELS.map(({ id, x, side }) => ({ id, position: [x, R1.wheelRadius, side * R1.wheelZ] })),
 
-  /** Rear face of the hitch plate, where tools are fitted (src/tools). y: bottom and top of the plate. */
-  rearHitch: { x: -0.767, y: [0.42, 0.62] },
+  /** Where tools are fitted (src/tools). x: origin of the tool frame, 1 cm ahead of the hitch pins. */
+  rearHitch: { x: HITCH.x + 0.01 },
 
   /** Lowest solid points of the body, checked against rocks and ground. [x, y, z] */
   undersidePoints: [
@@ -28,6 +28,6 @@ export const SIM_ROBOT = {
     // Tube bumper: lowest line and front edge
     ...[-0.3, -0.15, 0, 0.15, 0.3].flatMap((z) => [[0.71, 0.303, z], [0.752, 0.345, z]]),
     // Rear hitch
-    ...[-0.14, 0, 0.14].map((z) => [-0.767, 0.42, z]),
+    ...[-0.022, 0.09].flatMap((x) => [-0.066, 0.066].map((z) => [HITCH.x + x, HITCH.lowPin - 0.05, z])),
   ],
 }

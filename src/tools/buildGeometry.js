@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { plate, taperedBox, treadLugs, tyreCarcass } from '../explorer/model/geometry.js'
+import { plate, taperedBox } from '../explorer/model/geometry.js'
 
 // Tools are modelled from many shaped pieces, then merged into one mesh per surface finish,
 // so that even a detailed tool costs only a few draw calls.
@@ -88,27 +88,6 @@ export function arcOutline(cx, cy, r, from, to, t = 0.01, steps = 18) {
   }
   const index = Array.from({ length: steps + 1 }, (_, i) => i)
   return [...index.map((i) => at(r, i)), ...index.reverse().map((i) => at(r - t, i))]
-}
-
-/** Lugged wheel with a pierced disc rim; axle along z through the origin. `side` = outer face. */
-export function lugWheel(p, r, width, { side = 1, lugs = 16, rim = TOOL_COLORS.black, tyre = TOOL_COLORS.rubber } = {}) {
-  p.add(tyreCarcass(r, width), tyre, { finish: 'rubber' })
-  p.add(treadLugs(r, width, lugs), tyre, { finish: 'rubber' })
-  const disc = new THREE.Shape().absarc(0, 0, r * 0.61, 0, Math.PI * 2)
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2
-    disc.holes.push(new THREE.Path().absellipse(Math.cos(a) * r * 0.43, Math.sin(a) * r * 0.43, r * 0.1, r * 0.075, 0, Math.PI * 2, true, a))
-  }
-  const face = new THREE.ExtrudeGeometry(disc, { depth: 0.008, bevelEnabled: false, curveSegments: 24 })
-  p.add(face, rim, { at: [0, 0, side * width * 0.2 - 0.004] })
-  p.add(new THREE.CylinderGeometry(r * 0.61, r * 0.61, width * 0.8, 32, 1, true), rim, { rot: AXIS_ROTATION.z })
-  p.ring(r * 0.6, 0.005, [0, 0, side * width * 0.4], 'z', rim)
-  p.cyl(r * 0.17, width * 0.55, [0, 0, side * width * 0.28], 'z', rim)
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.2
-    p.cyl(0.006, 0.014, [Math.cos(a) * r * 0.25, Math.sin(a) * r * 0.25, side * width * 0.27], 'z', TOOL_COLORS.steel, { seg: 6 })
-  }
-  return p
 }
 
 /** Defers building until first use and keeps the result, so switching tools is instant. */

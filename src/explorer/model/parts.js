@@ -35,6 +35,15 @@ export const WHEELS = [
 /** Coil-over at each wheel: fixed to the frame at the top, moves with the wheel at the bottom. */
 export const STRUT = { topY: 0.59, length: 0.26 }
 
+/**
+ * Rear hitch: two tool pins 170 mm apart and, above them, the mast that holds the front eye of a
+ * tool's lift actuator. Measured from a side photo of the robot with its rotavator, scaled by the pin
+ * spacing in the CAD (within about 2 cm). `holes` are measured from the lower pin; the first and the
+ * last are where the seeder and the mower have their actuator eyes in the CAD.
+ * PLACEHOLDER: pin height; the photos and the CAD files point to 0.23 to 0.36 m.
+ */
+export const HITCH = { x: -0.777, lowPin: 0.3, spacing: 0.17, holes: [[0.0157, 0.4001], [0.055, 0.335], [0.0714, 0.2791]], shaftY: 0.094 }
+
 /** Where the marker of each component sits. With several points, the one nearest the camera is used. */
 export const PART_ANCHORS = {
   sensors: [[-0.03, 1.248, 0]],
