@@ -219,7 +219,7 @@
   padding: 6px 12px;
   font-size: 12.5px;
   color: #c9d5ce;
-  max-width: min(100%, 1190px); /* all controls on one row */
+  max-width: min(100%, 1360px); /* all controls on one row */
   background: rgba(16, 22, 20, 0.55);
 }
 .ctl-group {

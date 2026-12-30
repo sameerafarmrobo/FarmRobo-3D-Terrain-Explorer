@@ -55,6 +55,29 @@ returns to the robot. This is separate from the tools attached to the robot in t
   are no longer used.
 - `archive/r1v2-with-rotavator/` keeps the earlier model with the rotavator, its data and dimensions (not used by the app).
 
+## Phone remote control (RC)
+
+The **RC** button in the simulation controls shows a QR code. A phone on the same Wi-Fi that scans it becomes the remote
+control of the simulated robot. It works with `npm run dev` and `npm run preview`; a static host has no relay, and the
+button says so.
+
+| Part | Files |
+| --- | --- |
+| Relay between simulator and phone (WebSocket, no extra package) | `rc-server/rcHub.js`, `webSocket.js`, started by `vitePlugin.js` |
+| Controller page on the phone | `rc-server/phone` |
+| Button, popup, QR code, link to the simulation | `src/rc` |
+
+- **Driving:** `rcLink.js` turns the sticks into the same `{ throttle, steer }` as the keyboard, so `vehicleModel.js` still
+  does acceleration, braking and all rock, tilt and chassis checks. Left stick: drive and steer. Right stick: the same at
+  35 % (`FINE` in `sticks.js`). A key pressed on the desktop goes before the phone.
+- **Session:** the code works for one phone, once, within 2 minutes. That phone may come back within 20 s after a dropped
+  connection. A session lasts at most 1 hour. See `LIMITS` in `rcHub.js`.
+- **Stopping:** the robot stops at once on emergency stop, when the phone disconnects, or after 0.5 s without a signal, and
+  must then be armed again. An emergency stop also blocks the test path and keyboard until it is released.
+- **Network:** phones use port 5180, open only during a session and serving only the controller page. The connection is plain
+  HTTP, meant for a trusted local network. Before controlling a real robot it needs HTTPS and user accounts.
+- **Battery** shows N/A: the simulation has no battery model. Set `battery` in `sendState()` once there is a real value.
+
 ## Rear hitch
 
 - All tools hang on the same two pins, 170 mm apart. `HITCH` in `src/explorer/model/parts.js` holds the pins, the mast

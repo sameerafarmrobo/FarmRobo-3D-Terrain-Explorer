@@ -2,6 +2,7 @@ import { pauseSim, resetSim, setTerrain, simControls, simTelemetry, startSim, us
 import { STEERING_MODES } from '../sim/vehicleConfig.js'
 import { TERRAIN_IDS, TERRAINS } from '../sim/terrainTypes.js'
 import { pressVirtualKey } from '../sim/keyboardInput.js'
+import RemoteControl from '../rc/RemoteControl.jsx'
 
 /** Hold-to-drive buttons for touch screens (shown in Manual mode on coarse pointers). */
 function TouchDrivePad() {
@@ -99,6 +100,8 @@ export default function SimControls({ onResetView }) {
       <button type="button" className="btn btn-ghost" onClick={onResetView}>
         Reset view
       </button>
+
+      <RemoteControl />
 
       {mode === 'manual' && <TouchDrivePad />}
 

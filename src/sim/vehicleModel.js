@@ -194,6 +194,13 @@ function updateSuspension(state, cfg) {
   }
 }
 
+/** Stands still at once, without braking distance (emergency stop, lost remote control). */
+export function haltVehicle(state) {
+  state.speed = 0
+  state.wheelSpeed = 0
+  state.yawRate = 0
+}
+
 /**
  * Advance the simulation by dt seconds.
  * input: { throttle: −1..1 (+ forward), steer: −1..1 (+ left) }

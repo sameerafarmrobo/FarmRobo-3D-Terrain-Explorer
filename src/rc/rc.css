@@ -1,0 +1,30 @@
+.rc-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #9aa5a0; }
+.rc-dot.wait { background: #ffb020; }
+.rc-dot.on { background: #3dff7a; box-shadow: 0 0 8px #3dff7a; }
+.rc-dot.off { background: #ff4d3d; }
+.rc-button.is-stopped, .rc-danger { background: #c5281a; }
+
+.rc-dialog {
+  width: min(360px, calc(100vw - 24px));
+  padding: 16px;
+  color: #eef3ef;
+  background: rgba(16, 22, 20, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rc-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.rc-dialog p { margin: 8px 0; }
+.rc-dialog header, .rc-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rc-dialog footer { justify-content: flex-end; flex-wrap: wrap; }
+.rc-dialog h2 { margin: 0; font-size: 17px; }
+.rc-dialog button:focus-visible, .rc-dialog select:focus-visible { outline: 2px solid #9ff0b8; outline-offset: 2px; }
+.rc-status { font-weight: 600; }
+.rc-qr { display: block; width: min(260px, 100%); margin: 12px auto; border-radius: 8px; }
+.rc-hint { color: #93a39a; }
+.rc-network { display: flex; align-items: center; gap: 8px; }
+.rc-network select { flex: 1; min-width: 0; font: inherit; color: inherit; background: #26302b; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 7px; padding: 5px 6px; }
+.rc-stop { padding: 4px 10px 10px; margin: 8px 0; border-radius: 8px; background: rgba(197, 40, 26, 0.25); }
+.rc-stop .btn { background: #c5281a; }

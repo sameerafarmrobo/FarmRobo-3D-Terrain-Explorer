@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import R1Robot from '../robot/R1Robot.jsx'
 import { SIM_ROBOT } from '../robot/simRobot.js'
-import { bodyOrigin, createVehicleState, stepVehicle } from './vehicleModel.js'
+import { bodyOrigin, createVehicleState, haltVehicle, stepVehicle } from './vehicleModel.js'
 import { VEHICLE_CONFIG } from './vehicleConfig.js'
 import { COURSE } from './obstacleCourse.js'
 import { courseAutopilot } from './autopilot.js'
 import { attachKeyboard, readKeyboard } from './keyboardInput.js'
+import { closeRemote, rc, readRemote, updateRemote } from '../rc/rcLink.js'
 import { livePose, simControls, simTelemetry, useStore } from './simStore.js'
 import { inspect } from '../inspect/inspectStore.js'
 import { sampleGround, setActiveTerrain } from './surface.js'
@@ -37,6 +38,16 @@ function applyToRobot(robot, s) {
   livePose.y = s.body.y
   livePose.z = s.z
   livePose.yaw = s.yaw
+}
+
+const STOP = { throttle: 0, steer: 0 }
+
+/** Emergency stop first, then the test-path autopilot or the driver: keyboard before phone. */
+function driverInput(state, mode) {
+  if (rc.get().estop) return STOP
+  if (mode === 'course') return courseAutopilot(state)
+  const keys = readKeyboard()
+  return keys.throttle || keys.steer ? keys : readRemote()
 }
 
 function publishTelemetry(s, mode, cfg) {
@@ -93,7 +104,7 @@ function layTracks(sim) {
 
 /**
  * Runs the FarmRobo simulation at a fixed rate inside the render loop and
- * drives the robot model. Input comes from the test-path autopilot or the keyboard.
+ * drives the robot model. Input comes from the test-path autopilot, the keyboard or a phone.
  */
 export default function RobotController() {
   const robotRef = useRef()
@@ -144,6 +155,8 @@ export default function RobotController() {
     [],
   )
 
+  useEffect(() => closeRemote, [])
+
   useEffect(() => {
     const sim = getSim()
     applyToRobot(robotRef.current, sim.state)
@@ -155,12 +168,12 @@ export default function RobotController() {
     const controls = simControls.get()
     const s = sim.state
     const dt = 1 / sim.cfg.physicsHz
+    if (updateRemote(delta)) haltVehicle(s)
 
     if (controls.running) {
       sim.acc += Math.min(delta, 0.1) // avoid a burst of steps after a stall/tab switch
       while (sim.acc >= dt) {
-        const input = controls.mode === 'course' ? courseAutopilot(s) : readKeyboard()
-        stepVehicle(s, input, dt, sim.cfg)
+        stepVehicle(s, driverInput(s, controls.mode), dt, sim.cfg)
         layTracks(sim)
         sim.acc -= dt
       }
