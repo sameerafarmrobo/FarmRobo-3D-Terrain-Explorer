@@ -6,8 +6,9 @@ import { acceptWebSocket } from './webSocket.js'
 
 // Relay between a simulator tab (the "desktop") and one phone.
 //
-// The desktop connects through the web server that serves the simulator and asks for a session. Phones use a
+// Local (vitePlugin.js): the desktop connects through the web server that serves the simulator. Phones use a
 // separate port that offers only the controller page and opens only while a session exists.
+// Online (server.js): one public server takes both, so the phone may be on any network.
 //
 //   token   in the QR code: works once, for QR_LIFETIME
 //   key     given to the phone that used the token: lets the same phone come back after a short network drop
@@ -22,9 +23,9 @@ export const LIMITS = {
   qrLifetime: 120_000, // ms to scan the code
   reconnect: 20_000, // ms a dropped phone may take to come back
   session: 60 * 60_000, // ms a session lasts at most
-  join: 5_000, // ms a phone has to identify itself
+  join: 5_000, // ms a new connection has to identify itself
+  sockets: 100, // connections of each kind at the same time
 }
-const MAX_PHONE_SOCKETS = 10
 
 const PHONE_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -33,7 +34,7 @@ const PHONE_FILES = {
 }
 const PHONE_HEADERS = {
   'Cache-Control': 'no-store',
-  'Content-Security-Policy': "default-src 'self'; connect-src 'self' ws:; img-src data:; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; connect-src 'self' ws: wss:; img-src data:; frame-ancestors 'none'",
   'Referrer-Policy': 'no-referrer',
   'X-Content-Type-Options': 'nosniff',
 }
@@ -50,28 +51,40 @@ function lanAddresses() {
     .sort((a, b) => rank(a.name) - rank(b.name))
 }
 
-export function createRcHub({ limits = LIMITS, port = PHONE_PORT } = {}) {
+export function createRcHub({ limits = LIMITS, port = PHONE_PORT, online = false } = {}) {
   const sessions = new Set()
   const phones = new Set()
+  const desktops = new Set()
   let phoneServer = null // Promise of the listening server
+
+  /** The controller page. */
+  async function servePage(req, res) {
+    const file = PHONE_FILES[req.url.split('?')[0]]
+    if (!file || req.method !== 'GET') return res.writeHead(404, PHONE_HEADERS).end()
+    try {
+      const body = await readFile(new URL(`./phone/${file[0]}`, import.meta.url))
+      res.writeHead(200, { ...PHONE_HEADERS, 'Content-Type': file[1] }).end(body)
+    } catch {
+      res.writeHead(500, PHONE_HEADERS).end()
+    }
+  }
+
+  function upgradePhone(req, socket, head) {
+    if (req.url !== PHONE_PATH || phones.size >= limits.sockets) return socket.destroy()
+    const ws = acceptWebSocket(req, socket, head)
+    if (ws) servePhone(ws)
+  }
+
+  function upgradeDesktop(req, socket, head, allowed) {
+    if (desktops.size >= limits.sockets) return socket.destroy()
+    const ws = acceptWebSocket(req, socket, head, allowed)
+    if (ws) serveDesktop(ws)
+  }
 
   function openPhoneServer() {
     phoneServer ??= new Promise((resolve, reject) => {
-      const server = createServer(async (req, res) => {
-        const file = PHONE_FILES[req.url.split('?')[0]]
-        if (!file || req.method !== 'GET') return res.writeHead(404, PHONE_HEADERS).end()
-        try {
-          const body = await readFile(new URL(`./phone/${file[0]}`, import.meta.url))
-          res.writeHead(200, { ...PHONE_HEADERS, 'Content-Type': file[1] }).end(body)
-        } catch {
-          res.writeHead(500, PHONE_HEADERS).end()
-        }
-      })
-      server.on('upgrade', (req, socket, head) => {
-        if (req.url !== PHONE_PATH || phones.size >= MAX_PHONE_SOCKETS) return socket.destroy()
-        const ws = acceptWebSocket(req, socket, head)
-        if (ws) servePhone(ws)
-      })
+      const server = createServer(servePage)
+      server.on('upgrade', upgradePhone)
       server.once('error', (e) => {
         if (e.code === 'EADDRINUSE' && port) return server.listen(0) // any free port
         phoneServer = null
@@ -109,7 +122,9 @@ export function createRcHub({ limits = LIMITS, port = PHONE_PORT } = {}) {
   }
 
   function serveDesktop(ws) {
+    desktops.add(ws)
     let session = null
+    const timer = setTimeout(() => !session && ws.close(), limits.join)
     let gone = false
     const live = () => session && sessions.has(session)
     ws.onMessage = async (m) => {
@@ -120,11 +135,12 @@ export function createRcHub({ limits = LIMITS, port = PHONE_PORT } = {}) {
         sessions.add(created)
         if (previous) end(previous, 'replaced') // after adding the new one, so the phone port stays open
         try {
-          const server = await openPhoneServer()
+          // Online the phone uses the address of this server, which the simulator already knows
+          const local = online ? {} : { port: (await openPhoneServer()).address().port, addresses: lanAddresses() }
           if (gone || !sessions.has(created)) return
           expireIn(created, limits.qrLifetime, 'expired')
           created.limit = setTimeout(() => end(created, 'timeLimit'), limits.session)
-          ws.send({ t: 'session', token: created.token, port: server.address().port, addresses: lanAddresses(), lifetime: limits.qrLifetime })
+          ws.send({ t: 'session', token: created.token, ...local, lifetime: limits.qrLifetime })
         } catch {
           end(created, 'server')
         }
@@ -133,6 +149,8 @@ export function createRcHub({ limits = LIMITS, port = PHONE_PORT } = {}) {
     }
     ws.onClose = () => {
       gone = true
+      clearTimeout(timer)
+      desktops.delete(ws)
       if (live()) end(session, 'desktopLeft')
     }
   }
@@ -182,9 +200,17 @@ export function createRcHub({ limits = LIMITS, port = PHONE_PORT } = {}) {
     attach(httpServer) {
       httpServer.on('upgrade', (req, socket, head) => {
         if (req.url !== DESKTOP_PATH) return // e.g. Vite's own connection
-        const ws = acceptWebSocket(req, socket, head)
-        if (ws) serveDesktop(ws)
+        upgradeDesktop(req, socket, head)
       })
+    },
+    /** Online: one server for the controller page, phones and simulator tabs. allowed(req) checks the tab's web site. */
+    createOnlineServer(allowed) {
+      const server = createServer((req, res) => (req.url === '/health' ? res.writeHead(200, PHONE_HEADERS).end('ok') : servePage(req, res)))
+      server.on('upgrade', (req, socket, head) => {
+        if (req.url === DESKTOP_PATH) upgradeDesktop(req, socket, head, allowed)
+        else upgradePhone(req, socket, head)
+      })
+      return server
     },
     close: () => [...sessions].forEach((s) => end(s, 'desktopLeft')),
   }

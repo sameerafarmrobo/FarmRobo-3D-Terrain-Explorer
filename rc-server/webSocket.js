@@ -14,7 +14,7 @@ function frame(opcode, payload) {
 }
 
 /** Pages of other web sites may not open a connection. Browsers always send an Origin. */
-function sameOrigin({ headers }) {
+export function sameOrigin({ headers }) {
   if (!headers.origin) return true
   try {
     return new URL(headers.origin).host === headers.host
@@ -27,9 +27,9 @@ function sameOrigin({ headers }) {
  * Answers an HTTP upgrade request. Returns { send(object), close(), onMessage, onClose } or null if refused.
  * onClose is called exactly once, also when the network drops.
  */
-export function acceptWebSocket(req, socket, head) {
+export function acceptWebSocket(req, socket, head, allowed = sameOrigin) {
   const key = req.headers['sec-websocket-key']
-  if (!key || req.headers['sec-websocket-version'] !== '13' || !sameOrigin(req)) {
+  if (!key || req.headers['sec-websocket-version'] !== '13' || !allowed(req)) {
     socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     return null
   }

@@ -4,6 +4,7 @@
 const SEND_INTERVAL = 50 // ms
 const RETRY = 1000
 const STALE = 1500 // ms without news from the simulator
+const STUCK = 3000 // ms without anything getting out, e.g. after a change from Wi-Fi to mobile data
 
 const $ = (id) => document.getElementById(id)
 const root = document.querySelector('.rc')
@@ -12,6 +13,7 @@ let robot = null // last state from the simulator
 let robotAt = 0
 let ws = null
 let joined = false
+let sentAt = 0 // last time the connection took a message
 let over = false // session ended: only a new QR code helps
 
 const REASONS = {
@@ -37,7 +39,7 @@ function connect() {
   const key = sessionStorage.getItem('key')
   if (!key && !fromCode) return finish('invalid')
   showLink('connecting')
-  const socket = new WebSocket(`ws://${location.host}/rc`)
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rc`)
   ws = socket
   socket.onopen = () => send(key ? { t: 'resume', secret: key } : { t: 'join', secret: fromCode })
   socket.onmessage = (e) => {
@@ -46,6 +48,7 @@ function connect() {
     if (m.t === 'welcome') {
       sessionStorage.setItem('key', m.key)
       joined = true
+      sentAt = performance.now()
       $('name').textContent = `FarmRobo ${m.robot.name}`
       $('robot-id').textContent = `Robot ID: ${m.robot.id}`
       showLink('connected')
@@ -55,14 +58,18 @@ function connect() {
       render()
     } else if (m.t === 'ended') finish(m.reason)
   }
-  socket.onclose = () => {
-    if (socket !== ws || over) return
-    joined = false
-    robot = null
-    center()
-    showLink('disconnected')
-    setTimeout(connect, RETRY)
-  }
+  socket.onclose = () => socket === ws && !over && reconnect()
+}
+
+function reconnect() {
+  const old = ws
+  ws = null
+  joined = false
+  robot = null
+  center()
+  showLink('disconnected')
+  old?.close()
+  setTimeout(connect, RETRY)
 }
 
 function finish(reason) {
@@ -78,7 +85,11 @@ function finish(reason) {
 
 // Sent all the time, also when nothing moves: silence makes the robot stop.
 function sendSticks() {
-  if (joined && ws.bufferedAmount < 1000) send({ t: 'input', ...sticks, speed: $('limit').value / 100 })
+  if (!joined) return
+  if (ws.bufferedAmount < 1000) {
+    sentAt = performance.now()
+    send({ t: 'input', ...sticks, speed: $('limit').value / 100 })
+  } else if (performance.now() - sentAt > STUCK) reconnect()
 }
 setInterval(sendSticks, SEND_INTERVAL)
 

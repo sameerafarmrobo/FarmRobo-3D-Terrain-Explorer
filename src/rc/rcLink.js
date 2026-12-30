@@ -3,10 +3,27 @@ import { inspect } from '../inspect/inspectStore.js'
 import { createStore, simControls, simTelemetry } from '../sim/simStore.js'
 import { isNeutral, ramp, sticksToDrive } from './sticks.js'
 
-// Desktop end of the phone remote control. The relay is rc-server/rcHub.js, started with the web server.
+// Desktop end of the phone remote control. The relay is rc-server/rcHub.js, started with the web server or online.
 // The armed and emergency-stop states live here, next to the robot, so they hold whatever the phone does.
 
 const SIGNAL_TIMEOUT = 500 // ms without a message from the phone (it sends every 50 ms) before the robot stops
+const WAKE_TIME = 90_000 // ms to keep trying: a free online server sleeps when unused and needs about a minute
+const RETRY = 2000 // ms
+
+/** Address of the online relay (rc-server/server.js), or null to use the one inside the Vite server. */
+function onlineServer() {
+  const address = import.meta.env.VITE_RC_SERVER?.trim()
+  if (!address) return null
+  try {
+    return new URL(address.includes('://') ? address : `https://${address}`)
+  } catch {
+    console.error(`VITE_RC_SERVER is not a web address: ${address}`)
+    return null
+  }
+}
+const ONLINE = onlineServer()
+export const isOnline = !!ONLINE
+
 const NEUTRAL = { lx: 0, ly: 0, rx: 0, ry: 0, speed: 0 }
 
 const OFF = { phase: 'off', reason: null, robot: null, links: [], expiresAt: 0, armed: false }
@@ -60,7 +77,9 @@ function finish(phase, reason) {
 const receive = {
   session({ token, port, addresses, lifetime }) {
     // The token stands after #, so it is never part of a web request.
-    const links = addresses.map(({ name, address }) => ({ name, address, url: `http://${address}:${port}/#${token}` }))
+    const links = ONLINE
+      ? [{ name: 'Internet', address: ONLINE.host, url: `${ONLINE.origin}/#${token}` }]
+      : addresses.map(({ name, address }) => ({ name, address, url: `http://${address}:${port}/#${token}` }))
     rc.set({ phase: 'waiting', links, expiresAt: Date.now() + lifetime })
   },
   phone({ connected }) {
@@ -93,9 +112,14 @@ export async function openRemote() {
   finish('opening', null)
   const robot = await loadRobot('r1v2')
   if (rc.get().phase !== 'opening' || socket) return
-  const ws = new WebSocket(`${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/__rc`)
-  socket = ws
   rc.set({ robot: { id: robot.id, name: robot.name } })
+  connect(performance.now() + (ONLINE ? WAKE_TIME : 0))
+}
+
+function connect(retryUntil) {
+  const { protocol, host } = ONLINE ?? window.location
+  const ws = new WebSocket(`${protocol === 'https:' ? 'wss' : 'ws'}://${host}/__rc`)
+  socket = ws
   ws.onopen = () => send({ t: 'create', robot: rc.get().robot })
   ws.onmessage = (e) => {
     if (ws !== socket) return
@@ -104,8 +128,9 @@ export async function openRemote() {
   }
   ws.onclose = () => {
     if (ws !== socket) return
-    if (rc.get().phase === 'opening') finish('unavailable', null)
-    else finish('ended', 'server')
+    if (rc.get().phase !== 'opening') finish('ended', 'server')
+    else if (performance.now() < retryUntil) setTimeout(() => ws === socket && connect(retryUntil), RETRY)
+    else finish('unavailable', null)
   }
 }
 

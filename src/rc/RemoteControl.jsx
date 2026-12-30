@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './rc.css'
 import { useStore } from '../sim/simStore.js'
-import { closeRemote, emergencyStop, openRemote, rc, releaseEmergencyStop } from './rcLink.js'
+import { closeRemote, emergencyStop, isOnline, openRemote, rc, releaseEmergencyStop } from './rcLink.js'
 import { qrMatrix } from './qrCode.js'
 
 const STATUS = {
@@ -51,7 +51,7 @@ function Waiting({ links, expiresAt }) {
   return (
     <>
       <QrCode url={link.url} />
-      <p>Scan with the phone camera. The phone must be on the same Wi-Fi as this computer.</p>
+      <p>Scan with the phone camera. {isOnline ? 'The phone can use mobile data or any Wi-Fi.' : 'The phone must be on the same Wi-Fi as this computer.'}</p>
       {links.length > 1 && (
         <label className="rc-network">
           Network
@@ -110,10 +110,11 @@ export default function RemoteControl() {
             <button type="button" className="btn" onClick={releaseEmergencyStop}>Release emergency stop</button>
           </div>
         )}
+        {phase === 'opening' && isOnline && <p>If the remote-control server was asleep, this takes about a minute.</p>}
         {phase === 'waiting' && <Waiting links={links} expiresAt={expiresAt} />}
         {phase === 'lost' && <p>The phone lost its connection and the robot has stopped. Waiting for the phone to come back…</p>}
         {phase === 'ended' && <p>{ENDED[reason] ?? 'The session has ended.'}</p>}
-        {phase === 'unavailable' && <p>The remote-control server is not running. Start the simulator with “npm run dev” or “npm run preview”.</p>}
+        {phase === 'unavailable' && <p>{isOnline ? 'The remote-control server cannot be reached. Try again in a minute.' : 'The remote-control server is not running. Start the simulator with “npm run dev” or “npm run preview”.'}</p>}
 
         <footer>
           {phase === 'connected' && !estop && <button type="button" className="btn rc-danger" onClick={emergencyStop}>Emergency stop</button>}

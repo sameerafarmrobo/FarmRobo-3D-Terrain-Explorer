@@ -1,0 +1,19 @@
+# Remote-control server on Render (New > Blueprint). Needs no packages, so there is nothing to build.
+services:
+  - type: web
+    name: farmrobo-rc
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: node --version
+    startCommand: node rc-server/server.js
+    healthCheckPath: /health
+    buildFilter:
+      paths:
+        - rc-server/**
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: 24.13.1
+      - key: ALLOWED_ORIGINS
+        value: https://farm-robo-3-d-terrain-explorer.vercel.app,https://farm-robo-3-d-terrain-explorer-*.vercel.app
