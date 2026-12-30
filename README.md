@@ -22,6 +22,17 @@ npm run lint
   dimensions. No CAD file was available. To use a CAD export, replace the contents of each part group and
   keep the part ids; marker positions are in `model/parts.js`.
 
+### Individual tools (robot explorer page)
+
+The row of names under the view controls shows one tool alone in place of the robot. "R1V2 Robot", "Back to robot" or Esc
+returns to the robot. This is separate from the tools attached to the robot in the terrain simulator.
+
+- Length, width and height are measured in the loaded CAD model (`src/explorer/scene/toolFrame.js`), never typed in.
+- `src/explorer/data/toolSpecs.js` lists the tools and their files. The STP files hold no weights: add `weight: '… kg'` to a
+  tool once it is confirmed and the panel shows it.
+- `src/explorer/model/ToolModel.jsx` shows a copy of the same GLB files the simulator uses, with every part where the
+  STP file has it. Parts that are not in the STP files are added there and named in each tool's `added`.
+
 ## Component Explorer and Robot View (terrain simulator page)
 
 - The Component Explorer is shown in Robot View only.

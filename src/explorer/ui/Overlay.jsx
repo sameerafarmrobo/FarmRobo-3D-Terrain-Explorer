@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef } from 'react'
 import * as THREE from 'three'
-import { DIMENSIONS, PART_ANCHORS } from '../model/parts.js'
+import { DIMENSIONS as ROBOT_DIMENSIONS, PART_ANCHORS } from '../model/parts.js'
 
 const v = new THREE.Vector3()
 const MIN_DIMENSION_PX = 34
@@ -20,9 +20,10 @@ function isCovered(point, camera, robot) {
 /**
  * 2D drawing layer over the 3D view: numbered markers, the leader line from the
  * component list to the robot, dimension lines and the tooltip.
+ * `lines`: dimension lines, see DIMENSIONS in model/parts.js.
  * Positions change on every camera frame, so draw() writes to the DOM directly.
  */
-export default function Overlay({ ref, components, activeId, tooltipId, showMarkers, showDimensions, onHover, onSelect }) {
+export default function Overlay({ ref, components, activeId, tooltipId, showMarkers, showDimensions, lines = ROBOT_DIMENSIONS, onHover, onSelect }) {
   const root = useRef()
   const markers = useRef({})
   const dimensions = useRef({})
@@ -60,7 +61,7 @@ export default function Overlay({ ref, components, activeId, tooltipId, showMark
         }
       }, 120)
 
-      for (const { id, from: a, to: b, nearSide, show } of DIMENSIONS) {
+      for (const { id, from: a, to: b, nearSide, show } of lines) {
         const flip = ([px, py, pz]) => (nearSide && camera.position.z < 0 ? [px, py, -pz] : [px, py, pz])
         const from = flip(a)
         const to = flip(b)
@@ -116,7 +117,7 @@ export default function Overlay({ ref, components, activeId, tooltipId, showMark
     <div className="rx-overlay" ref={root}>
       <svg aria-hidden="true">
         {showDimensions && !activeId &&
-          DIMENSIONS.map(({ id, label }) => (
+          lines.map(({ id, label }) => (
             <g key={id} className="rx-dim" ref={(el) => (dimensions.current[id] = el)}>
               <path />
               <text>{label}</text>

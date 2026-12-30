@@ -167,21 +167,38 @@
 .rx-group button:hover { background: rgba(34, 37, 42, 0.1); }
 .rx-group button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .rx-help { margin-left: auto; color: var(--muted); }
+.rx-group button:disabled { color: var(--muted); border-color: var(--line); cursor: default; background: none; }
+
+/* Individual tools */
+.rx-body.is-tool { grid-template-columns: minmax(0, 1fr) 336px; }
+.rx-tools { display: flex; align-items: center; gap: 14px; padding: 0 16px 10px; }
+.rx-tools .rx-group { flex-wrap: wrap; row-gap: 6px; }
+.rx-tools .rx-group button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rx-tool-title h2 { font-size: 24px; }
+.rx .rx-back { margin-bottom: 14px; padding: 8px 14px; background: none; border: 1px solid var(--ink); }
+.rx .rx-back:hover { background: var(--ink); color: var(--paper); }
+.rx .rx-loading { position: absolute; left: 16px; top: 14px; color: var(--muted); }
 
 @media (max-width: 1180px) {
   .rx-body { grid-template-columns: 240px minmax(0, 1fr) 290px; }
+  .rx-body.is-tool { grid-template-columns: minmax(0, 1fr) 290px; }
   .rx-view-title { display: none !important; }
 }
 /* Small screens: robot on top, then the list and the sheet */
 @media (max-width: 900px) {
-  .rx { height: 100dvh; overflow-y: auto; grid-template-rows: auto auto auto; }
+  .rx { height: 100dvh; overflow-y: auto; grid-template-rows: auto max-content auto; }
   .rx-header { flex-wrap: wrap; }
   .rx-header h1 { flex-basis: 100%; }
   .rx-header a { margin-left: auto; }
-  .rx-body { grid-template-columns: minmax(0, 1fr); }
+  .rx-body, .rx-body.is-tool { grid-template-columns: minmax(0, 1fr); }
   .rx-stage { order: -1; height: 52dvh; }
   .rx-list { padding-right: 16px; overflow: visible; }
   .rx-sheet { border-left: 0; border-top: 1.5px solid var(--ink); overflow: visible; }
-  .rx-bar { position: sticky; bottom: 0; background: var(--paper); }
+  .rx-controls { position: sticky; bottom: 0; z-index: 1; min-width: 0; background: var(--paper); }
+  .rx-group button { padding: 7px 10px; }
+  .rx-tools h2 { display: none; }
+  .rx-tools { overflow-x: auto; }
+  .rx-tools .rx-group { flex-wrap: nowrap; }
+  .rx-tools button { white-space: nowrap; }
   .rx-help { display: none; }
 }
