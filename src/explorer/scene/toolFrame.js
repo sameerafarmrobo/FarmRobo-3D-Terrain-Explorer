@@ -7,10 +7,12 @@ const LABEL = 0.1 // m of extra room for the labels at the edge of the view
 const fromFront = (d) => d.x > -0.3
 const fromRear = (d) => d.x <= -0.3
 
-const mm = (metres) => `${(metres * 1000).toFixed(1)} mm`
+const exact = (metres) => `${(metres * 1000).toFixed(1)} mm`
+const rough = (metres) => `≈ ${Math.round(metres * 100) * 10} mm`
 
-/** From the box of a tool's CAD parts: its size, its dimension lines (as in model/parts.js) and the volume to keep in view. */
-export function toolFrame({ min, max }) {
+/** From the box of a tool's parts (`estimated`: not from CAD): its size, its dimension lines (as in model/parts.js) and the volume to keep in view. */
+export function toolFrame({ min, max }, estimated = false) {
+  const mm = estimated ? rough : exact
   const size = { length: mm(max.x - min.x), width: mm(max.z - min.z), height: mm(max.y - min.y) }
   const z = max.z + GAP
   // Width and height stand at the end that faces the camera, so the tool never hides them

@@ -3,10 +3,11 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MAX_TRACK_MARKS, trackMarks } from '../sim/trackMarks.js'
 import { TERRAINS } from '../sim/terrainTypes.js'
-import { SIM_ROBOT } from '../robot/simRobot.js'
+import { SIM_ROBOTS } from '../robot/simRobot.js'
+import { simControls } from '../sim/simStore.js'
 
 const MARK_LENGTH = 0.13 // along travel
-const MARK_WIDTH = SIM_ROBOT.wheelWidth * 0.95
+const MARK_WIDTH = 0.95 // of the width of the wheel or track
 
 /** Tyre-tread imprint: dark lug bars on a softer band (alpha), tinted per terrain. */
 function createTreadTexture() {
@@ -67,7 +68,7 @@ export default function TrackMarks({ terrain }) {
   const up = useMemo(() => new THREE.Vector3(0, 1, 0), [])
   const n = useMemo(() => new THREE.Vector3(), [])
   const p = useMemo(() => new THREE.Vector3(), [])
-  const s = useMemo(() => new THREE.Vector3(MARK_LENGTH, 1, MARK_WIDTH), [])
+  const s = useMemo(() => new THREE.Vector3(), [])
 
   useFrame(() => {
     const mesh = meshRef.current
@@ -82,6 +83,7 @@ export default function TrackMarks({ terrain }) {
     // Write only the marks added since last frame (ring buffer).
     const from = Math.max(seen.written, trackMarks.written - MAX_TRACK_MARKS)
     const d = trackMarks.data
+    s.set(MARK_LENGTH, 1, SIM_ROBOTS[simControls.get().robot].wheelWidth * MARK_WIDTH)
     for (let w = from; w < trackMarks.written; w++) {
       const slot = w % MAX_TRACK_MARKS
       const i = slot * 7

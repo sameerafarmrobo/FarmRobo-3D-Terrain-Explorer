@@ -1,11 +1,13 @@
 import SpecTable from './SpecTable.jsx'
 
-/** Right-hand sheet of a tool. `size`: measured in its CAD model, undefined while that loads. */
+/** Right-hand sheet of a tool. `size`: measured in its model, undefined while that loads. */
 export default function ToolPanel({ tool, size, onClose }) {
+  const source = tool.drawn && 'estimate'
   const specs = [
-    { label: 'Length', value: size?.length ?? '…' },
-    { label: 'Width', value: size?.width ?? '…' },
-    { label: 'Height', value: size?.height ?? '…' },
+    { label: 'Length', value: size?.length ?? '…', source },
+    { label: 'Width', value: size?.width ?? '…', source },
+    { label: 'Height', value: size?.height ?? '…', source },
+    ...(tool.specs ?? []),
   ]
   if (tool.weight) specs.push({ label: 'Weight', value: tool.weight })
   return (

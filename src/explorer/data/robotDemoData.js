@@ -5,7 +5,6 @@
 //   'demo'      - placeholder to be confirmed by the design team / replaced by the API
 //
 // The object below is the contract the UI relies on. A backend response only has
-// to be mapped to this shape inside robotDataSource.js.
 
 const published = (label, value) => ({ label, value, source: 'published' })
 const demo = (label, value) => ({ label, value, source: 'demo' })

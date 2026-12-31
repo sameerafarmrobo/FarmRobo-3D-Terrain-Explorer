@@ -1,0 +1,73 @@
+/* Field panel: a slim strip in the top row, level with the title. What its buttons open hangs below it. */
+.field-panel {
+  grid-area: status;
+  align-self: start;
+  width: 330px;
+  max-height: calc(100vh - 220px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  padding: 7px 12px 8px;
+  color: #eef3ef;
+  font-size: 12.5px;
+}
+.field-top, .field-progress { display: flex; align-items: center; gap: 8px; }
+.field-top { margin-bottom: 5px; }
+.field-speed { flex: 1; font-variant-numeric: tabular-nums; }
+.field-top button {
+  font: inherit;
+  color: #eef3ef;
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 7px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.field-top button:hover { background: rgba(255, 255, 255, 0.18); }
+.field-top button[aria-expanded='true'] { background: #2f9e4f; }
+.field-top button:focus-visible { outline: 2px solid #9ff0b8; }
+.field-message { flex: 0 1 auto; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b9d8c4; }
+.status-blocked .field-message { color: #ffb4ab; }
+.field-progress strong { font-variant-numeric: tabular-nums; }
+.field-progress progress { flex: 1; min-width: 40px; height: 8px; accent-color: #3fbf66; }
+.field-body { display: grid; gap: 8px; margin-top: 9px; padding-top: 9px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.field-body h2 { margin: 0; font-size: 13px; }
+.field-body dl { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+.field-body dl div { display: flex; justify-content: space-between; gap: 6px; }
+.field-body dt { color: #93a39a; white-space: nowrap; }
+.field-body dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.field-body dl .warn { grid-column: span 2; }
+.field-body dl .warn dd { color: #ffb020; font-weight: 600; }
+.field-map { max-width: 100%; max-height: 150px; margin: 0 auto; display: block; border-radius: 6px; background: rgba(0, 0, 0, 0.25); }
+.field-options { display: grid; gap: 6px; }
+.field-options label { display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 8px; }
+.field-options select {
+  grid-column: 2 / 4;
+  font: inherit;
+  color: #eef3ef;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  padding: 4px 6px;
+}
+.field-options option { color: #111; }
+.field-options input { width: 100%; min-width: 0; margin: 0; accent-color: #3fbf66; }
+.field-options output { font-variant-numeric: tabular-nums; }
+.field-options p, .field-note { margin: 0; font-size: 11px; line-height: 1.35; color: #93a39a; }
+
+.terrain-seeding { --terrain-color: #6a4a31; }
+.terrain-stubble { --terrain-color: #c2a95e; }
+.terrain-crops { --terrain-color: #3f7a35; }
+.terrain-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.terrain-row .field-label { margin-left: 10px; }
+
+@media (max-width: 640px) {
+  .field-panel { width: auto; max-height: 50vh; }
+  /* The robot has to stay in sight */
+  .hud:has(.field-panel) :is(.hud-title, .tool-settings) { display: none; }
+}
+@media (max-height: 440px) {
+  .field-panel { width: 290px; max-height: calc(100vh - 190px); }
+}
+.hud-left { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.3) transparent; }

@@ -29,6 +29,21 @@
       </section>
 
       <section class="keys" aria-label="Controls">
+        <!-- R5 only: buttons and switches of its transmitter, R5 manual section 3.3 -->
+        <div class="t12">
+          <div class="round">
+            <button type="button" id="arm-a" aria-label="A: arm"><b>A</b><small>Arm</small></button>
+            <button type="button" aria-label="B: not used" disabled><b>B</b><small>Not used</small></button>
+            <button type="button" data-control="C" data-shows="tool" aria-label="C: tool"><b>C</b><small>Tool</small></button>
+            <button type="button" data-control="D" data-shows="lights" aria-label="D: lights"><b>D</b><small>Lights</small></button>
+          </div>
+          <div class="switch" role="group" aria-label="Switch G: speed mode"><b>G</b><button type="button" data-control="G" data-value="left">Cruise</button><button type="button" data-control="G" data-value="middle">Medium</button><button type="button" data-control="G" data-value="right">High</button></div>
+          <div class="switch" role="group" aria-label="Switch H: actuator"><b>H</b><button type="button" data-control="H" data-value="left">Up</button><button type="button" data-control="H" data-value="middle">Stop</button><button type="button" data-control="H" data-value="right">Down</button></div>
+          <div class="switch" role="group" aria-label="Switch E"><b>E</b><button type="button" data-control="E" data-value="up">Up</button><button type="button" data-control="E" data-value="down">Down</button></div>
+          <div class="switch" role="group" aria-label="Switch F"><b>F</b><button type="button" data-control="F" data-value="up">Up</button><button type="button" data-control="F" data-value="down">Down</button></div>
+          <div class="switch" role="group" aria-label="App mode"><b>App</b><button type="button" data-control="app" data-value="manual">Manual</button><button type="button" data-control="app" data-value="cruise">Cruise</button></div>
+          <label class="cruise"><span>Cruise <output id="cruise-value">50%</output></span><input id="cruise" type="range" min="0" max="100" step="5" value="50" /></label>
+        </div>
         <button id="arm" type="button" aria-pressed="false" disabled><span class="lever"></span><span id="arm-label">Disarmed</span></button>
         <button id="estop" type="button" disabled>STOP</button>
         <button id="leave" type="button">Disconnect</button>
@@ -40,11 +55,11 @@
 
       <section class="stick-area left">
         <div class="stick" id="left" role="application" aria-label="Left joystick: drive and steer"><span class="knob"></span></div>
-        <p>Drive</p>
+        <p id="left-label">Drive</p>
       </section>
       <section class="stick-area right">
         <div class="stick" id="right" role="application" aria-label="Right joystick: fine drive and steer"><span class="knob"></span></div>
-        <p>Fine control</p>
+        <p id="right-label">Fine control</p>
       </section>
     </main>
   </body>

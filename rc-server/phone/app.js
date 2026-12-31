@@ -50,6 +50,7 @@ function connect() {
       joined = true
       sentAt = performance.now()
       $('name').textContent = `FarmRobo ${m.robot.name}`
+      setLayout(m.robot.id)
       $('robot-id').textContent = `Robot ID: ${m.robot.id}`
       showLink('connected')
     } else if (m.t === 'state') {
@@ -94,6 +95,30 @@ function sendSticks() {
 setInterval(sendSticks, SEND_INTERVAL)
 
 // ---- Display
+let t12 = false // the R5 has its own transmitter, with sticks that work along one axis only
+function setLayout(id) {
+  t12 = id === 'r5'
+  root.classList.toggle('has-t12', t12)
+  if (!t12) return
+  $('left-label').textContent = 'Forward / reverse'
+  $('right-label').textContent = 'Left / right'
+}
+
+function renderTransmitter(live) {
+  const t = live && robot.transmitter
+  $('arm-a').disabled = $('arm').disabled
+  $('arm-a').setAttribute('aria-pressed', !!live && robot.armed)
+  document.querySelectorAll('[data-control]').forEach((b) => {
+    const { control, value, shows } = b.dataset
+    b.disabled = !t || !robot.inView || (control === 'C' && !t.armed)
+    b.setAttribute('aria-pressed', !!t && (shows ? t[shows] : t[control] === value))
+  })
+  $('cruise').disabled = !t || t.app !== 'cruise'
+  if (!t) return
+  if (!$('cruise').matches(':active')) $('cruise').value = t.cruiseSpeed
+  $('cruise-value').textContent = `${$('cruise').value}%`
+}
+
 const LINK = { connecting: 'Connecting…', connected: 'Connected', disconnected: 'Disconnected' }
 const STATUS = {
   ready: 'Ready',
@@ -129,12 +154,14 @@ function render() {
   $('estop').classList.toggle('latched', estop)
   $('estop').textContent = estop ? 'RELEASE' : 'STOP'
   $('leave').disabled = over
-  $('speed').textContent = live ? `${robot.speed < -0.005 ? '−' : ''}${Math.abs(robot.speed).toFixed(2)} m/s` : '–'
+  $('speed').textContent = live ? `${robot.speed < -0.005 ? '−' : ''}${Math.abs(robot.speed * 3.6).toFixed(1)} km/h` : '–'
   $('terrain').textContent = live ? robot.terrain[0].toUpperCase() + robot.terrain.slice(1) : '–'
   $('battery').textContent = live ? (robot.battery == null ? 'N/A' : `${Math.round(robot.battery)}%`) : '–'
+  if (t12) renderTransmitter(live)
   if (!live) return
   if (estop) say('Emergency stop is on. Tap RELEASE, then arm again.', true)
   else if (!robot.inView || performance.now() - robotAt > STALE) say('Bring the Terrain Simulation back on screen', true)
+  else if (t12 && robot.message && !(armed && robot.status === 'blocked')) say(robot.message)
   else if (robot.mode === 'course' && robot.running) say(armed ? 'Test path is driving. Move a stick to take over.' : 'Test path is driving. Arm to take over.')
   else if (!armed) say('Switch to Armed to drive')
   else if (!robot.running) say('Paused. Move a stick to go on.')
@@ -156,6 +183,8 @@ function joystick(el, x, y) {
     const reach = box.width * 0.36
     let dx = (e.clientX - box.left - box.width / 2) / reach
     let dy = (e.clientY - box.top - box.height / 2) / reach
+    if (t12 && x === 'lx') dx = 0
+    if (t12 && x === 'rx') dy = 0
     const far = Math.hypot(dx, dy)
     if (far > 1) {
       dx /= far
@@ -189,7 +218,14 @@ joystick($('left'), 'lx', 'ly')
 joystick($('right'), 'rx', 'ry')
 
 // ---- Buttons
-$('arm').addEventListener('click', () => send({ t: 'arm', on: !robot?.armed }))
+for (const id of ['arm', 'arm-a']) $(id).addEventListener('click', () => send({ t: 'arm', on: !robot?.armed }))
+document.querySelectorAll('[data-control]').forEach((b) =>
+  b.addEventListener('click', () => send({ t: 'tx', control: b.dataset.control, value: b.dataset.value ?? '' })),
+)
+$('cruise').addEventListener('input', (e) => {
+  $('cruise-value').textContent = `${e.target.value}%`
+  send({ t: 'tx', control: 'cruiseSpeed', value: e.target.value })
+})
 // Stops on touch, not on lift; release needs a full tap.
 let stoppedByThisTouch = false
 $('estop').addEventListener('pointerdown', () => {

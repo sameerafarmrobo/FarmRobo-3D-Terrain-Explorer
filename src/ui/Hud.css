@@ -500,3 +500,20 @@
   .touch-pad { flex-basis: auto; }
   .touch-pad button { height: 32px; }
 }
+
+/* Simulation data folded away: status and speed only */
+.status-toggle {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: #eef3ef;
+  background: none;
+  border: 0;
+  padding: 4px 6px;
+  margin: -4px -6px -4px 0;
+  cursor: pointer;
+}
+.status-toggle:focus-visible { outline: 2px solid #9ff0b8; }
+.sim-badge-row .terrain-chip { margin-left: auto; }
+.status-speed { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.hud-status:has(.status-toggle[aria-expanded='false']) .hud-status-row { margin-bottom: 0; }

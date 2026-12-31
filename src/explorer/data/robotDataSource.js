@@ -1,3 +1,4 @@
+import { R5_DATA } from './r5Data.js'
 import { ROBOT_DEMO_DATA } from './robotDemoData.js'
 
 /**
@@ -10,8 +11,8 @@ import { ROBOT_DEMO_DATA } from './robotDemoData.js'
  *   if (!res.ok) throw new Error(`Robot request failed (${res.status})`)
  *   return mapRobot(await res.json())
  *
- * Component ids must match the part ids in model/parts.js.
+ * Component ids must match the part ids of the robot's model.
  */
-export async function loadRobot(_robotId, _options = {}) {
-  return ROBOT_DEMO_DATA
+export async function loadRobot(robotId, _options = {}) {
+  return robotId === 'r5' ? R5_DATA : ROBOT_DEMO_DATA
 }

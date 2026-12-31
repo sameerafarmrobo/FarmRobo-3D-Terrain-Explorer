@@ -29,12 +29,12 @@ export function pressureHose(side) {
   return [...fixed.map(v), ...loop.getPoints(10).slice(1)]
 }
 
-/** Clear suction hoses: tank to filter, filter to pump. */
-export function suctionHoses(litres) {
+/** Clear suction hoses: tank to filter, filter to pump. `feed`: another route for the first. */
+export function suctionHoses(litres, feed) {
   const { outlet } = tankSpec(litres)
   const t = [outlet[0] - SIM_ROBOT.rearHitch.x - MOUNT[0], outlet[1] - MOUNT[1], outlet[2]]
   return [
-    [t, [t[0], t[1] + 0.07, t[2] - 0.005], [t[0] - 0.03, t[1] + 0.13, t[2] - 0.07], [0.19, 0.66, -0.36], [0.13, 0.48, -0.37], [0.07, 0.34, -0.29], [0.03, 0.295, -0.19], PORTS.filterIn],
+    feed ?? [t, [t[0], t[1] + 0.07, t[2] - 0.005], [t[0] - 0.03, t[1] + 0.13, t[2] - 0.07], [0.19, 0.66, -0.36], [0.13, 0.48, -0.37], [0.07, 0.34, -0.29], [0.03, 0.295, -0.19], PORTS.filterIn],
     [PORTS.filterOut, [-0.235, 0.3, -0.185], [-0.265, 0.36, -0.27], [-0.17, 0.47, -0.35], [-0.02, 0.57, -0.38], [0.06, 0.622, -0.34], [0.073, 0.626, -0.29], PORTS.pumpIn],
   ].map((points) => points.map(v))
 }

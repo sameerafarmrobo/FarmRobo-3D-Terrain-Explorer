@@ -8,13 +8,13 @@ const subscribe = (onChange) => {
   return () => window.removeEventListener('hashchange', onChange)
 }
 
-/** Two pages, chosen by the URL hash: '#/' terrain simulator, '#/robot' robot explorer. */
+/** Two pages, chosen by the URL hash: '#/' terrain simulator, '#/robot' or '#/robot/r5' robot explorer. */
 export default function Root() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
   return (
     <Suspense fallback={null}>
       {hash.startsWith('#/robot') ? (
-        <RobotExplorer />
+        <RobotExplorer hash={hash} />
       ) : (
         <App />
       )}

@@ -1,10 +1,12 @@
 import { loadRobot } from '../explorer/data/robotDataSource.js'
 import { inspect } from '../inspect/inspectStore.js'
-import { createStore, simControls, simTelemetry } from '../sim/simStore.js'
-import { isNeutral, ramp, sticksToDrive } from './sticks.js'
+import { createStore, driveManually, simControls, simTelemetry } from '../sim/simStore.js'
+import { arm, disarm, lockTransmitter, operate, transmitter, transmitterMessage, usesTransmitter } from '../transmitter/transmitter.js'
+import { isNeutral, ramp, sticksToDrive, sticksToTransmitter } from './sticks.js'
 
 // Desktop end of the phone remote control. The relay is rc-server/rcHub.js, started with the web server or online.
 // The armed and emergency-stop states live here, next to the robot, so they hold whatever the phone does.
+// The R5 is armed on its transmitter (src/transmitter); `armed` here then means that the phone has control too.
 
 const SIGNAL_TIMEOUT = 500 // ms without a message from the phone (it sends every 50 ms) before the robot stops
 const WAKE_TIME = 90_000 // ms to keep trying: a free online server sleeps when unused and needs about a minute
@@ -39,18 +41,19 @@ let sticks = NEUTRAL
 let steer = 0
 let lastMessage = 0
 let lastFrame = 0
+let extended = 0 // the lastMessage that was moved after a long frame
 let halt = false // stop the robot at once in the next frame
 
 const send = (data) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(data))
 
-/** The phone takes the wheel, like a press of a drive key does. */
-function takeOver() {
-  const c = simControls.get()
-  if (c.mode !== 'manual' || !c.running) simControls.set({ mode: 'manual', running: true })
-}
+const onTransmitter = () => usesTransmitter(simControls.get().robot)
+const drive = () => (onTransmitter() ? sticksToTransmitter : sticksToDrive)(sticks)
 
 function letGo() {
-  if (rc.get().armed) halt = true
+  if (rc.get().armed) {
+    halt = true
+    if (onTransmitter()) disarm()
+  }
   sticks = NEUTRAL
   steer = 0
 }
@@ -61,9 +64,11 @@ function sendState() {
   if (rc.get().phase !== 'connected') return
   const { armed, estop } = rc.get()
   const { status, speed, terrain } = simTelemetry.get()
-  const { mode, running } = simControls.get()
+  const c = simControls.get()
+  const { mode, running } = c
+  const t = onTransmitter() ? { transmitter: transmitter.get(), message: transmitterMessage(transmitter.get(), c) } : {}
   // The simulation has no battery model, so there is no charge to report.
-  send({ t: 'state', armed, estop, status, speed, terrain, mode, running, inView: inView(), battery: null })
+  send({ t: 'state', armed, estop, status, speed, terrain, mode, running, inView: inView(), battery: null, ...t })
 }
 
 function finish(phase, reason) {
@@ -93,14 +98,18 @@ const receive = {
     const wasNeutral = isNeutral(sticks)
     sticks = m
     const { armed, estop } = rc.get()
-    if (armed && !estop && wasNeutral && !isNeutral(m)) takeOver()
+    if (armed && !estop && wasNeutral && !isNeutral(m)) driveManually()
   },
   arm({ on }) {
     const ready = !rc.get().estop && inView() && isNeutral(sticks)
     if (on && !ready) return sendState()
+    if (onTransmitter()) return on ? arm() : disarm()
     rc.set({ armed: on })
-    if (on) takeOver()
+    if (on) driveManually()
     sendState()
+  },
+  tx({ control, value }) {
+    if (onTransmitter() && inView() && control !== 'A') operate(control, value) // A comes as `arm`
   },
   estop: () => emergencyStop(),
   release: () => releaseEmergencyStop(),
@@ -110,7 +119,7 @@ const receive = {
 /** Asks for a new session and QR code; an earlier session ends. */
 export async function openRemote() {
   finish('opening', null)
-  const robot = await loadRobot('r1v2')
+  const robot = await loadRobot(simControls.get().robot)
   if (rc.get().phase !== 'opening' || socket) return
   rc.set({ robot: { id: robot.id, name: robot.name } })
   connect(performance.now() + (ONLINE ? WAKE_TIME : 0))
@@ -141,11 +150,13 @@ export function closeRemote() {
 
 export function emergencyStop() {
   letGo()
+  lockTransmitter(true)
   rc.set({ estop: true, armed: false })
   sendState()
 }
 
 export function releaseEmergencyStop() {
+  lockTransmitter(false)
   rc.set({ estop: false })
   sendState()
 }
@@ -154,14 +165,15 @@ export function releaseEmergencyStop() {
 export function updateRemote(delta, now = performance.now()) {
   const { armed, estop } = rc.get()
   // After a long frame the messages are still queued: give them a moment before calling it a lost signal.
-  if (now - lastFrame > 200) lastMessage = Math.max(lastMessage, now - SIGNAL_TIMEOUT / 2)
+  // Only once per message, or a slow computer would never notice the loss.
+  if (now - lastFrame > 200 && lastMessage !== extended) extended = lastMessage = Math.max(lastMessage, now - SIGNAL_TIMEOUT / 2)
   lastFrame = now
   if (armed && now - lastMessage > SIGNAL_TIMEOUT) {
     letGo()
     rc.set({ armed: false })
     sendState()
   }
-  steer = rc.get().armed ? ramp(steer, sticksToDrive(sticks).steer, delta) : 0
+  steer = rc.get().armed ? ramp(steer, drive().steer, delta) : 0
   // A lost phone does not stop what somebody at the desktop started: only its own driving.
   const stop = estop || (halt && simControls.get().mode === 'manual')
   halt = false
@@ -170,9 +182,18 @@ export function updateRemote(delta, now = performance.now()) {
 
 /** Driver input from the phone, as readKeyboard() gives it for the keyboard. */
 export function readRemote() {
-  return rc.get().armed ? { throttle: sticksToDrive(sticks).throttle, steer } : { throttle: 0, steer: 0 }
+  return rc.get().armed ? { throttle: drive().throttle, steer } : { throttle: 0, steer: 0 }
 }
 
 simTelemetry.subscribe(sendState)
+transmitter.subscribe(() => {
+  const { phase, armed } = rc.get()
+  const control = transmitter.get().armed && phase === 'connected'
+  if (onTransmitter() && armed !== control) {
+    lastMessage = performance.now()
+    rc.set({ armed: control })
+  }
+  sendState()
+})
 document.addEventListener('visibilitychange', sendState)
 inspect.subscribe(sendState)

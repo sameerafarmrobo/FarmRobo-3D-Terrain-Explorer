@@ -32,16 +32,18 @@ export default function DetailPanel({ robot, component, onClose }) {
                 <dt>Type</dt>
                 <dd>{component.type}</dd>
               </div>
-              <div>
-                <dt>Status</dt>
-                <dd>
-                  {component.status}
-                  {robot.isDemo && <span className="rx-demo-tag">demo</span>}
-                </dd>
-              </div>
+              {component.status && (
+                <div>
+                  <dt>Status</dt>
+                  <dd>
+                    {component.status}
+                    {robot.isDemo && <span className="rx-demo-tag">demo</span>}
+                  </dd>
+                </div>
+              )}
             </dl>
             <p>{component.description}</p>
-            <h3>Specifications</h3>
+            {component.specs.length > 0 && <h3>Specifications</h3>}
             <SpecTable specs={component.specs} />
           </>
         ) : (
@@ -49,6 +51,7 @@ export default function DetailPanel({ robot, component, onClose }) {
         )}
       </section>
 
+      {robot.note && <p className="rx-source-note">{robot.note}</p>}
       {robot.isDemo && (
         <p className="rx-source-note">
           Values tagged <span className="rx-demo-tag">demo</span> are placeholders. The rest are published R1V2 figures.

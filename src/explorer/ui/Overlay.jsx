@@ -1,6 +1,5 @@
 import { useEffect, useImperativeHandle, useRef } from 'react'
 import * as THREE from 'three'
-import { DIMENSIONS as ROBOT_DIMENSIONS, PART_ANCHORS } from '../model/parts.js'
 
 const v = new THREE.Vector3()
 const MIN_DIMENSION_PX = 34
@@ -20,10 +19,10 @@ function isCovered(point, camera, robot) {
 /**
  * 2D drawing layer over the 3D view: numbered markers, the leader line from the
  * component list to the robot, dimension lines and the tooltip.
- * `lines`: dimension lines, see DIMENSIONS in model/parts.js.
+ * `anchors` and `lines`: PART_ANCHORS and DIMENSIONS of the robot, see model/parts.js.
  * Positions change on every camera frame, so draw() writes to the DOM directly.
  */
-export default function Overlay({ ref, components, activeId, tooltipId, showMarkers, showDimensions, lines = ROBOT_DIMENSIONS, onHover, onSelect }) {
+export default function Overlay({ ref, components, activeId, tooltipId, showMarkers, showDimensions, anchors, lines, onHover, onSelect }) {
   const root = useRef()
   const markers = useRef({})
   const dimensions = useRef({})
@@ -48,8 +47,8 @@ export default function Overlay({ ref, components, activeId, tooltipId, showMark
 
       for (const { id } of components) {
         const el = markers.current[id]
-        if (!el || !PART_ANCHORS[id]) continue
-        const [x, y] = project(nearest(PART_ANCHORS[id]))
+        if (!el || !anchors[id]) continue
+        const [x, y] = project(nearest(anchors[id]))
         el.style.transform = `translate(${x}px, ${y}px)`
       }
 
@@ -57,7 +56,7 @@ export default function Overlay({ ref, components, activeId, tooltipId, showMark
       clearTimeout(settle.current)
       settle.current = setTimeout(() => {
         for (const [id, el] of Object.entries(markers.current)) {
-          if (el && robot && PART_ANCHORS[id]) el.toggleAttribute('data-covered', isCovered(nearest(PART_ANCHORS[id]), camera, robot))
+          if (el && robot && anchors[id]) el.toggleAttribute('data-covered', isCovered(nearest(anchors[id]), camera, robot))
         }
       }, 120)
 
@@ -87,9 +86,9 @@ export default function Overlay({ ref, components, activeId, tooltipId, showMark
         g.lastChild.setAttribute('y', (y1 + y2) / 2 + 4)
       }
 
-      const anchors = PART_ANCHORS[activeId]
-      if (!anchors) return
-      const [x, y] = project(nearest(anchors))
+      const points = anchors[activeId]
+      if (!points) return
+      const [x, y] = project(nearest(points))
       target.current?.setAttribute('transform', `translate(${x} ${y})`)
 
       const row = document.getElementById(`component-${activeId}`)?.getBoundingClientRect()
@@ -157,7 +156,7 @@ export default function Overlay({ ref, components, activeId, tooltipId, showMark
           {tip.specs.slice(0, 2).map((s) => (
             <span key={s.label}>
               {s.label}: {s.value}
-              {s.source === 'demo' && <i className="rx-demo-tag">demo</i>}
+              {s.source !== 'published' && <i className="rx-demo-tag">{s.source === 'demo' ? 'demo' : 'estimated'}</i>}
             </span>
           ))}
           <em>Click for details</em>

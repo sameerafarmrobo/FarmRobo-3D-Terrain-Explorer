@@ -4,6 +4,7 @@ import { createRng, valueNoise2D } from '../terrain/noise.js'
 import { getGroundHeight } from '../terrain/terrainDetail.js'
 import { DEFAULT_TERRAIN, TERRAINS } from '../../sim/terrainTypes.js'
 import { COURSE } from '../../sim/obstacleCourse.js'
+import { fieldLayout, isField, layoutKey } from '../../fields/fieldSetup.js'
 
 // Single definition of every rock in the world, shared by the renderer
 // (Rocks.jsx) and the physics (surface.js). No React here, so it also runs in Node.
@@ -123,29 +124,54 @@ function createCourseRocks(rocks, terrainId) {
   })
 }
 
+/** Rocks and stones of a field, with their top `height` above the soil. Shrubs are drawn by fields/FieldScenery.jsx. */
+function createFieldRocks(rocks, terrainId) {
+  const geometries = getRockGeometries()
+  fieldLayout(terrainId).obstacles.filter((o) => o.kind !== 'shrub').forEach((o, i) => {
+    const box = geometries[o.variant].boundingBox
+    const embed = o.r * 0.15
+    const wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z)
+    rocks.push({
+      id: o.id,
+      field: true,
+      variant: o.variant,
+      color: i % ROCK_COLORS.length,
+      position: [o.x, groundAt(terrainId, o.x, o.z) - embed, o.z],
+      rotation: [0, i * 1.3, 0],
+      scale: [(2 * o.r) / wide, (o.height + embed) / box.max.y, (2 * o.r) / wide],
+    })
+  })
+}
+
 const FIELD_MARGIN = 3 // m beside the corridor that is also cleared for field work
 
 /** Rocks a farmer would have cleared before working the field: those on and beside the test path. */
-const isCleared = ({ id, course, position: [x, , z] }) => (course ? !id.startsWith('B') : insideCorridor(x, z, FIELD_MARGIN))
+const isCleared = ({ id, course, field, position: [x, , z] }) => !field && (course ? !id.startsWith('B') : insideCorridor(x, z, FIELD_MARGIN))
 
 const layoutCache = new Map()
+/** The rocks of a field move with its layout. */
+const cacheId = (terrainId) => (isField(terrainId) ? layoutKey(terrainId) : terrainId)
 /**
  * Every rock instance for a terrain: { id, variant, color, position, rotation, scale, course? }.
  * `cleared`: the layout while a tool is fitted, without the rocks on and beside the test path.
  */
 export function getRockLayout(terrainId = DEFAULT_TERRAIN, cleared = false) {
+  const id = cacheId(terrainId)
   if (cleared) {
-    const key = `${terrainId} cleared`
+    const key = `${id} cleared`
     if (!layoutCache.has(key)) layoutCache.set(key, getRockLayout(terrainId).filter((r) => !isCleared(r)))
     return layoutCache.get(key)
   }
-  if (!layoutCache.has(terrainId)) {
+  if (!layoutCache.has(id)) {
     const rocks = []
-    createCourseRocks(rocks, terrainId)
-    createScatterRocks(rocks, terrainId)
-    layoutCache.set(terrainId, rocks)
+    if (isField(terrainId)) createFieldRocks(rocks, terrainId)
+    else {
+      createCourseRocks(rocks, terrainId)
+      createScatterRocks(rocks, terrainId)
+    }
+    layoutCache.set(id, rocks)
   }
-  return layoutCache.get(terrainId)
+  return layoutCache.get(id)
 }
 
 // --------------------------------------------------------- collision bake
@@ -212,7 +238,7 @@ function bakeRock(rock, geometry) {
 
 const collisionCache = new Map()
 function getRockCollision(terrainId, cleared = false) {
-  const cacheKey = cleared ? `${terrainId} cleared` : terrainId
+  const cacheKey = cleared ? `${cacheId(terrainId)} cleared` : cacheId(terrainId)
   if (collisionCache.has(cacheKey)) return collisionCache.get(cacheKey)
   const geometries = getRockGeometries()
   let baked

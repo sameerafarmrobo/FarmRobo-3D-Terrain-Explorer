@@ -1,30 +1,19 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createRng } from '../scene/terrain/noise.js'
 import { getGroundHeight } from '../scene/terrain/terrainDetail.js'
 import { COURSE } from '../sim/obstacleCourse.js'
 import { simControls, useStore } from '../sim/simStore.js'
+import { isField } from '../fields/fieldSetup.js'
+import { stalks } from './stalks.js'
 import { registerGrass } from './grassField.js'
+import { TOOLS } from './toolRegistry.js'
 import { tools } from './toolStore.js'
 
 const HALF_WIDTH = 0.8
 const ROWS = 11
 const SPACING = 0.13 // m between plants in a row
 const STRAW = { grass: ['#8f9a3f', '#b3a955'], default: ['#a8903f', '#c9b468'] }
-
-function stalks() {
-  const list = []
-  for (let i = 0; i < 6; i++) {
-    const g = new THREE.CylinderGeometry(0.0026, 0.004, 1, 4, 1, true)
-    g.translate(0, 0.5, 0)
-    g.rotateX(0.015 + (i % 3) * 0.02)
-    g.rotateY((i / 6) * Math.PI * 2)
-    g.translate(Math.cos(i * 2.4) * 0.02, 0, Math.sin(i * 2.4) * 0.02)
-    list.push(g)
-  }
-  return mergeGeometries(list)
-}
 
 function plant(terrain) {
   const rng = createRng(4242)
@@ -72,8 +61,9 @@ function Strip({ terrain }) {
   )
 }
 
-/** Standing stubble along the test path, so the mower has a crop to cut. Only drawn with the mower. */
+/** Standing stubble along the test path, so the mower has a crop to cut. Only drawn with a mower. */
 export default function StubbleStrip() {
   const { terrain } = useStore(simControls)
-  return useStore(tools).activeId === 'mower' ? <Strip key={terrain} terrain={terrain} /> : null
+  const { activeId } = useStore(tools)
+  return TOOLS[activeId]?.stubble && !isField(terrain) ? <Strip key={terrain} terrain={terrain} /> : null
 }

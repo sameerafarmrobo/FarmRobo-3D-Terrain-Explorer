@@ -8,6 +8,7 @@ export default function SpecTable({ specs }) {
           <dd>
             {value}
             {source === 'demo' && <span className="rx-demo-tag">demo</span>}
+            {source === 'estimate' && <span className="rx-demo-tag">estimated</span>}
           </dd>
         </div>
       ))}

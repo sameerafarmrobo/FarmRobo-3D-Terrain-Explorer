@@ -6,6 +6,8 @@
 // (wheel radius, wheelbase, track, underside) comes from the R1V2 model through
 // src/robot/simRobot.js.
 
+import { SIM_ROBOTS } from '../robot/simRobot.js'
+
 export const STEERING_MODES = {
   skid: 'Skid-steer (differential)',
   ackermann: 'Ackermann (front-wheel steer)',
@@ -14,7 +16,7 @@ export const STEERING_MODES = {
 export const VEHICLE_CONFIG = {
   // ---- Drivetrain / steering (unconfirmed) -------------------------------
   steeringMode: 'skid', // 'skid' | 'ackermann'
-  maxSpeed: 0.8, // m/s forward
+  maxSpeed: 0.8, // m/s forward on the test path; manual driving uses speedModes.js
   maxReverseSpeed: 0.4, // m/s
   acceleration: 0.5, // m/s² when speeding up
   braking: 1.2, // m/s² when slowing down / stopping
@@ -42,3 +44,15 @@ export const VEHICLE_CONFIG = {
   contactSpacing: 0.015, // m between tyre-profile samples along the rolling direction
   contactSamplesAcross: 3, // samples across the tyre width
 }
+
+/** What differs for the R5. */
+const R5_CONFIG = {
+  steeringMode: 'skid', // published; tracks cannot steer any other way
+  maxSpeed: 3.8 / 3.6, // m/s on the test path, the published rated speed
+  // No suspension is visible in the photos: only the give of rubber and soil (placeholder)
+  suspensionBump: 0.015,
+  suspensionDroop: 0.015,
+}
+
+/** Simulation parameters of one robot, with its dimensions as `robot`. */
+export const vehicleConfig = (id) => ({ ...VEHICLE_CONFIG, ...(id === 'r5' && R5_CONFIG), robot: SIM_ROBOTS[id] })

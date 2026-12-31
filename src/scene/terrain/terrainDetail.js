@@ -1,6 +1,8 @@
 import { fbm2D, smoothstep, valueNoise2D } from './noise.js'
 import { getTerrainMeshHeight, TERRAIN_SEGMENTS, TERRAIN_SIZE } from './heightField.js'
 import { COURSE } from '../../sim/obstacleCourse.js'
+import { fieldHeight } from '../../fields/fieldGround.js'
+import { isField } from '../../fields/fieldSetup.js'
 
 // Fine surface relief for each terrain type, added on top of the base hills.
 // It exists inside the "detail patch" around the test path, where the ground
@@ -138,6 +140,7 @@ function samplePatchGrid(g, x, z) {
 
 /** Rendered soil height (no rocks) at (x, z) for a terrain type. */
 export function getGroundHeight(terrainId, x, z) {
+  if (isField(terrainId)) return fieldHeight(terrainId, x, z)
   const p = DETAIL_PATCH
   if (x > p.minX && x < p.maxX && z > p.minZ && z < p.maxZ) {
     const g = getPatchGrid(terrainId)

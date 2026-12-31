@@ -17,18 +17,11 @@ import { valueNoise2D } from '../scene/terrain/noise.js'
 // Body orientation uses Euler order 'YZX': yaw, then pitch about Z (front up = +),
 // then roll about X (left side up = +).
 
-const R = SIM_ROBOT.wheelRadius
-const L = SIM_ROBOT.wheelBase
-const T = SIM_ROBOT.trackWidth
+const [FL, FR, RL, RR] = [0, 1, 2, 3] // order of wheelMounts
+const roller = newWheel()
 
-const MOUNTS = SIM_ROBOT.wheelMounts.map((m) => ({
-  id: m.id,
-  front: m.position[0] > 0,
-  mx: m.position[0],
-  mz: m.position[2],
-}))
-const [FL, FR, RL, RR] = [0, 1, 2, 3] // order of SIM_ROBOT.wheelMounts
-
+// `cfg.robot` holds the dimensions of the robot (src/robot/simRobot.js); the R1V2 if it is missing.
+const robotOf = (cfg) => cfg.robot ?? SIM_ROBOT
 
 const deg = (d) => (d * Math.PI) / 180
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -53,10 +46,11 @@ function applySink(contacts, sink) {
 
 /** Rest all four wheels on the surface for a given planar pose and wheel steer angles. */
 function placeWheels(x, z, yaw, steer, cfg, out) {
+  const { wheelMounts, wheelWidth, trackRollers } = robotOf(cfg)
   const c = Math.cos(yaw)
   const s = Math.sin(yaw)
   for (let i = 0; i < 4; i++) {
-    const { mx, mz } = MOUNTS[i]
+    const [mx, r, mz] = wheelMounts[i].position
     const wx = x + mx * c + mz * s
     const wz = z - mx * s + mz * c
     const heading = yaw + steer[i]
@@ -65,27 +59,58 @@ function placeWheels(x, z, yaw, steer, cfg, out) {
     w.z = wz
     w.fx = Math.cos(heading)
     w.fz = -Math.sin(heading)
-    restWheel(wx, wz, w.fx, w.fz, R, SIM_ROBOT.wheelWidth, cfg.contactSpacing, cfg.contactSamplesAcross, w)
+    restWheel(wx, wz, w.fx, w.fz, r, wheelWidth, cfg.contactSpacing, cfg.contactSamplesAcross, w)
   }
+  if (trackRollers) bridgeTracks(x, z, yaw, cfg, out)
   return out
 }
 
+/** A track is stiff between its wheels: ground that touches a roller first lifts the whole track. */
+function bridgeTracks(x, z, yaw, cfg, out) {
+  const { wheelMounts, wheelWidth, trackRollers } = robotOf(cfg)
+  const c = Math.cos(yaw)
+  const s = Math.sin(yaw)
+  for (const [front, rear] of [[FL, RL], [FR, RR]]) {
+    const [fx, fr, mz] = wheelMounts[front].position
+    const [rx, rr] = wheelMounts[rear].position
+    const low = out[rear].centerY - rr
+    const high = out[front].centerY - fr
+    let lift = 0
+    let rockId = null
+    for (const mx of trackRollers.x) {
+      restWheel(x + mx * c + mz * s, z - mx * s + mz * c, c, -s, trackRollers.radius, wheelWidth, cfg.contactSpacing, cfg.contactSamplesAcross, roller)
+      const over = roller.centerY - trackRollers.radius - (low + ((high - low) * (mx - rx)) / (fx - rx))
+      if (over > lift) {
+        lift = over
+        rockId = roller.rockId
+      }
+    }
+    if (!lift) continue
+    for (const i of [front, rear]) {
+      out[i].centerY += lift
+      if (rockId) out[i].rockId = rockId
+    }
+  }
+}
+
 /** Body pose that best fits the four wheel-centre heights. */
-function fitBody(w) {
+function fitBody(w, { wheelBase: L, trackWidth: T, wheelMounts }) {
   const front = (w[FL].centerY + w[FR].centerY) / 2
   const rear = (w[RL].centerY + w[RR].centerY) / 2
   const left = (w[FL].centerY + w[RL].centerY) / 2
   const right = (w[FR].centerY + w[RR].centerY) / 2
-  const pitch = Math.atan2(front - rear, L)
+  const front0 = wheelMounts[FL].position[1] // heights of the wheel centres on level ground
+  const rear0 = wheelMounts[RL].position[1]
+  const pitch = Math.atan2(front - rear - (front0 - rear0), L)
   const roll = Math.atan2(left - right, T)
-  const y = (front + rear) / 2 - R * Math.cos(pitch) * Math.cos(roll)
+  const y = (front + rear) / 2 - ((front0 + rear0) / 2) * Math.cos(pitch) * Math.cos(roll)
   return { y, pitch, roll }
 }
 
 /** World Y of a wheel centre at its nominal (unloaded) suspension position. */
-function nominalWheelY(body, mx, mz) {
+function nominalWheelY(body, [mx, r, mz]) {
   const { y, pitch, roll } = body
-  return y + mx * Math.sin(pitch) + (R * Math.cos(roll) - mz * Math.sin(roll)) * Math.cos(pitch)
+  return y + mx * Math.sin(pitch) + (r * Math.cos(roll) - mz * Math.sin(roll)) * Math.cos(pitch)
 }
 
 /**
@@ -93,8 +118,8 @@ function nominalWheelY(body, mx, mz) {
  * ground, but the body tilts about axle height: otherwise pitch and roll would swing the
  * wheels sideways, away from the spots where their ground contact was computed.
  */
-export function bodyOrigin(x, z, yaw, body) {
-  const [hx, , hz] = localToWorld(x, z, yaw, body, 0, R, 0)
+export function bodyOrigin(x, z, yaw, body, robot = SIM_ROBOT) {
+  const [hx, , hz] = localToWorld(x, z, yaw, body, 0, robot.wheelRadius, 0)
   return [2 * x - hx, 2 * z - hz]
 }
 
@@ -114,8 +139,9 @@ function localToWorld(x, z, yaw, body, lx, ly, lz) {
 function bellyPenetration(x, z, yaw, body, cfg) {
   let worst = -Infinity
   let rockId = null
-  const [ox, oz] = bodyOrigin(x, z, yaw, body)
-  for (const [lx, ly, lz] of SIM_ROBOT.undersidePoints) {
+  const robot = robotOf(cfg)
+  const [ox, oz] = bodyOrigin(x, z, yaw, body, robot)
+  for (const [lx, ly, lz] of robot.undersidePoints) {
     const [wx, wy, wz] = localToWorld(ox, oz, yaw, body, lx, ly, lz)
     const p = sampleSurface(wx, wz, surfaceHit) + cfg.minBellyClearance - wy
     if (p > worst) {
@@ -132,6 +158,7 @@ function wheelSteerAngles(state, cfg, out) {
   if (cfg.steeringMode !== 'ackermann') return out
   const d = state.steerAngle
   if (Math.abs(d) < 1e-4) return out
+  const { wheelBase: L, trackWidth: T } = robotOf(cfg)
   const turnRadius = L / Math.tan(d) // at rear-axle centre, + = turning left
   out[FL] = Math.atan(L / (turnRadius - T / 2))
   out[FR] = Math.atan(L / (turnRadius + T / 2))
@@ -156,7 +183,7 @@ export function createVehicleState(start, cfg, terrainId = DEFAULT_TERRAIN) {
     steer: [0, 0, 0, 0],
     contacts: [newWheel(), newWheel(), newWheel(), newWheel()],
     candidate: [newWheel(), newWheel(), newWheel(), newWheel()],
-    wheels: MOUNTS.map((m) => ({ id: m.id, spin: 0, steer: 0, offset: 0, grounded: true, slip: 0, sink: 0 })),
+    wheels: robotOf(cfg).wheelMounts.map((m) => ({ id: m.id, spin: 0, steer: 0, offset: 0, grounded: true, slip: 0, sink: 0 })),
     body: { y: 0, pitch: 0, roll: 0, vy: 0, vPitch: 0, vRoll: 0 },
     bellyDepth: -1,
     distance: 0,
@@ -167,7 +194,7 @@ export function createVehicleState(start, cfg, terrainId = DEFAULT_TERRAIN) {
   placeWheels(state.x, state.z, state.yaw, state.steer, cfg, state.contacts)
   applySink(state.contacts, state.sink)
   state.wheels.forEach((w, i) => (w.sink = state.contacts[i].rockId ? 0 : state.sink[i]))
-  Object.assign(state.body, fitBody(state.contacts))
+  Object.assign(state.body, fitBody(state.contacts, robotOf(cfg)))
   state.bellyDepth = bellyPenetration(state.x, state.z, state.yaw, state.body, cfg).depth
   updateSuspension(state, cfg)
   return state
@@ -176,11 +203,12 @@ export function createVehicleState(start, cfg, terrainId = DEFAULT_TERRAIN) {
 /** Wheel suspension offsets relative to the current body pose, with bump stops. */
 function updateSuspension(state, cfg) {
   const { body, contacts, wheels } = state
+  const { wheelMounts } = robotOf(cfg)
   const up = Math.cos(body.pitch) * Math.cos(body.roll)
   // Bump stop: if any wheel would push further into the body than allowed, lift the body.
   let over = 0
   for (let i = 0; i < 4; i++) {
-    const off = (contacts[i].centerY - nominalWheelY(body, MOUNTS[i].mx, MOUNTS[i].mz)) / up
+    const off = (contacts[i].centerY - nominalWheelY(body, wheelMounts[i].position)) / up
     over = Math.max(over, off - cfg.suspensionBump)
   }
   if (over > 0) {
@@ -188,7 +216,7 @@ function updateSuspension(state, cfg) {
     body.vy = Math.max(body.vy, 0)
   }
   for (let i = 0; i < 4; i++) {
-    const off = (contacts[i].centerY - nominalWheelY(body, MOUNTS[i].mx, MOUNTS[i].mz)) / up
+    const off = (contacts[i].centerY - nominalWheelY(body, wheelMounts[i].position)) / up
     wheels[i].offset = clamp(off, -cfg.suspensionDroop, cfg.suspensionBump)
     wheels[i].grounded = off > -cfg.suspensionDroop - 0.003 // false = wheel hanging in the air
   }
@@ -207,6 +235,8 @@ export function haltVehicle(state) {
  */
 export function stepVehicle(state, input, dt, cfg) {
   const terrain = TERRAINS[state.terrainId] ?? TERRAINS[DEFAULT_TERRAIN]
+  const robot = robotOf(cfg)
+  const L = robot.wheelBase
   state.time += dt
   const maxClimb = deg(cfg.maxClimbAngleDeg)
   const throttle = clamp(input.throttle, -1, 1)
@@ -288,11 +318,11 @@ export function stepVehicle(state, input, dt, cfg) {
       const d = Math.hypot(cand[i].x - state.contacts[i].x, cand[i].z - state.contacts[i].z)
       const rise = cand[i].rawY - state.contacts[i].rawY // un-sunk heights: sinkage never blocks
       // The wheel centre may only rise as steeply as the tyre can climb.
-      if (d > 1e-7 && rise > tanMax * d + 5e-4) {
-        blockedBy = { reason: 'wheel', wheel: MOUNTS[i].id, rockId: cand[i].rockId }
+      if (d > 1e-7 && rise > tanMax * d + (terrain.stoneRise ?? 5e-4)) {
+        blockedBy = { reason: 'wheel', wheel: robot.wheelMounts[i].id, rockId: cand[i].rockId }
       }
     }
-    const pose = fitBody(cand)
+    const pose = fitBody(cand, robot)
     if (!blockedBy) {
       const maxTilt = deg(cfg.maxTiltDeg)
       const tiltNow = Math.max(Math.abs(state.body.pitch), Math.abs(state.body.roll))
@@ -321,7 +351,7 @@ export function stepVehicle(state, input, dt, cfg) {
       const n = cand[i]
       const rolled = (n.x - c.x) * n.fx + (n.z - c.z) * n.fz
       // Slipping wheels turn further than the distance they cover.
-      state.wheels[i].spin -= rolled / R / (1 - state.wheels[i].slip)
+      state.wheels[i].spin -= rolled / robot.wheelMounts[i].position[1] / (1 - state.wheels[i].slip)
       state.wheels[i].steer = state.steer[i]
     }
     state.distance += Math.hypot(nx - state.x, nz - state.z)
@@ -344,7 +374,7 @@ export function stepVehicle(state, input, dt, cfg) {
   }
 
   // ---- 6. Body on springs: chase the pose defined by the four wheel contacts.
-  const rest = fitBody(state.contacts)
+  const rest = fitBody(state.contacts, robot)
   const w = 2 * Math.PI * cfg.bodyFrequencyHz
   const z2 = 2 * cfg.bodyDampingRatio * w
   const b = state.body

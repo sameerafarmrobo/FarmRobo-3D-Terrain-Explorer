@@ -3,7 +3,8 @@ import { Canvas } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import './inspect.css'
-import R1Robot from '../robot/R1Robot.jsx'
+import Robot from '../robot/Robot.jsx'
+import { simControls, useStore } from '../sim/simStore.js'
 import { componentOf, findComponents } from '../robot/robotComponents.js'
 import ViewController from '../explorer/scene/ViewController.jsx'
 import ComponentExplorer from './ComponentExplorer.jsx'
@@ -29,7 +30,7 @@ const CAMERA_VIEWS = [
 ]
 
 /** The simulator's robot on a plain floor. Reports its model and size once mounted. */
-function InspectedRobot({ onReady }) {
+function InspectedRobot({ id, onReady }) {
   const robot = useRef()
   const found = useRef(new Map())
 
@@ -53,7 +54,7 @@ function InspectedRobot({ onReady }) {
         if (id && e.delta < 5) toggleComponent(id)
       }}
     >
-      <R1Robot ref={robot} fixedPose={ON_FLAT_GROUND} />
+      <Robot id={id} ref={robot} fixedPose={ON_FLAT_GROUND} />
     </group>
   )
 }
@@ -87,8 +88,13 @@ function Studio() {
   )
 }
 
-/** Dedicated inspection view: camera presets, zoom, rotate, pan and the Component Explorer. */
+/** Dedicated inspection view of the chosen robot: camera presets, zoom, rotate, pan and the Component Explorer. */
 export default function RobotView() {
+  const { robot } = useStore(simControls)
+  return <RobotStudio key={robot} robotId={robot} />
+}
+
+function RobotStudio({ robotId }) {
   const [model, setModel] = useState(null)
   const [view, setView] = useState('iso') // null after the user moves the camera
   const [dragMode, setDragMode] = useState('rotate')
@@ -119,7 +125,7 @@ export default function RobotView() {
           camera={{ fov: 28, near: 0.05, far: 60 }}
         >
           <Studio />
-          <InspectedRobot onReady={setModel} />
+          <InspectedRobot id={robotId} onReady={setModel} />
           {model && (
             <ViewController
               ref={camera}

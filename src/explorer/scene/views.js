@@ -16,8 +16,9 @@ export const VIEWS = [
 export const DEFAULT_VIEW = 'iso'
 export const getView = (id) => VIEWS.find((v) => v.id === id)
 
-/** Volume framed by default (the R1V2 page). */
-export const DEFAULT_BOUNDS = new THREE.Box3(new THREE.Vector3(...FRAME_BOUNDS.min), new THREE.Vector3(...FRAME_BOUNDS.max))
+/** DEFAULT_BOUNDS: volume framed by default (the R1V2). */
+export const toBox = ({ min, max }) => new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max))
+export const DEFAULT_BOUNDS = toBox(FRAME_BOUNDS)
 
 /** Camera distance at which the whole box fits the viewport from the given angle. */
 export function fitDistance({ min, max }, { azimuth, polar }, fovDeg, aspect, margin = 1.05) {

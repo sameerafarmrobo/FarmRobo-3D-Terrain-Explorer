@@ -19,6 +19,9 @@ export function sticksToDrive({ lx, ly, rx, ry, speed }) {
   }
 }
 
+/** The same for the transmitter of the R5: left stick forward and back, right stick left and right, nothing else. */
+export const sticksToTransmitter = ({ ly, rx }) => ({ throttle: live(ly), steer: 0 - live(rx) })
+
 export function ramp(value, target, dt) {
   const step = STEER_RATE * dt
   return value + Math.min(step, Math.max(-step, target - value))

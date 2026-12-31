@@ -2,7 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { createRng, fbm2D, smoothstep } from './terrain/noise.js'
 import { TERRAIN_SEED } from './terrain/heightField.js'
+import { useStore } from '../sim/simStore.js'
 import { registerGrass } from '../tools/grassField.js'
+import { createTuftGeometry } from './tuftGeometry.js'
+import { depthInside, fieldLayout, fieldSetup, isField } from '../fields/fieldSetup.js'
 import { getGroundHeight } from './terrain/terrainDetail.js'
 
 const FIELD_RADIUS = 110
@@ -16,36 +19,11 @@ const VEGETATION = {
 }
 const MAX_COUNT = Math.max(...Object.values(VEGETATION).map((v) => v.count))
 
-// One grass tuft = a few thin crossed blades merged into a single geometry.
-function createTuftGeometry() {
-  const blades = []
-  const bladeCount = 7
-  for (let i = 0; i < bladeCount; i++) {
-    const blade = new THREE.ConeGeometry(0.028, 1, 3, 1, true)
-    blade.translate(0, 0.5, 0)
-    const lean = 0.18 + (i % 3) * 0.1
-    blade.rotateZ(lean)
-    blade.rotateY((i / bladeCount) * Math.PI * 2)
-    blades.push(blade)
-  }
-  // Manual merge (avoids pulling in extra utilities)
-  const positions = []
-  const normals = []
-  for (const b of blades) {
-    const g = b.toNonIndexed()
-    positions.push(...g.attributes.position.array)
-    normals.push(...g.attributes.normal.array)
-    g.dispose()
-    b.dispose()
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
-  return geometry
-}
+// Farm land around a field, which itself is left free
+const AROUND_FIELD = { count: 22000, dry: '#8d8547', green: '#4a6b28', h: [0.12, 0.24], w: [0.9, 0.9], workAreaClear: 0, threshold: -0.45, pathClear: false, minR: 0 }
 
-function placeTufts(terrainId) {
-  const v = VEGETATION[terrainId] ?? VEGETATION.rock
+function placeTufts(terrainId, field) {
+  const v = field ? AROUND_FIELD : (VEGETATION[terrainId] ?? VEGETATION.rock)
   const rng = createRng(777)
   const list = []
   const dry = new THREE.Color(v.dry)
@@ -61,6 +39,7 @@ function placeTufts(terrainId) {
     const workArea = 1 - smoothstep(6, 16, radius)
     if (rng() > veg * (1 - workArea * v.workAreaClear)) continue
     if (v.pathClear && Math.abs(z) < 2.2 && x > -24 && x < 28) continue
+    if (field && depthInside(field.boundary, x, z) > -0.35) continue
     const lush = smoothstep(-0.3, 0.5, fbm2D(x * 0.05, z * 0.05, { octaves: 3, seed: TERRAIN_SEED + 400 }))
     list.push({
       x,
@@ -82,7 +61,9 @@ export default function Vegetation({ terrain = 'rock' }) {
     () => new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide }),
     [],
   )
-  const instances = useMemo(() => placeTufts(terrain), [terrain])
+  useStore(fieldSetup)
+  const field = isField(terrain) ? fieldLayout(terrain) : null
+  const instances = useMemo(() => placeTufts(terrain, field), [terrain, field])
 
   useLayoutEffect(() => {
     const mesh = meshRef.current

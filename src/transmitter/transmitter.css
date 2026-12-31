@@ -1,0 +1,99 @@
+/* Transmitter of the R5, in the left column of the terrain HUD */
+.tx {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  font-size: 12px;
+}
+.tx small { color: #93a39a; font-size: 10.5px; line-height: 1.2; }
+.tx-message { margin: 0; padding: 0 12px 8px; color: #8fd3a5; line-height: 1.3; }
+.tx-message.off { color: #ffc46b; }
+.tx-body { display: grid; gap: 7px; padding: 0 10px 10px; }
+.tx-note { padding-left: 18px; }
+
+.tx-switch { display: flex; align-items: center; gap: 6px; }
+.tx-switch b { width: 12px; }
+.tx-switch .segmented { flex: 1; }
+.tx .segmented { display: flex; }
+.tx .segmented button { flex: 1; padding: 4px 2px; }
+.tx-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.tx-stick-area { display: grid; justify-items: center; gap: 4px; }
+.tx-stick {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 2px solid #41494d;
+  background: repeating-radial-gradient(circle, #0b0d0e 0 4px, #2b3134 5px 6px, #16191b 7px 8px);
+  cursor: grab;
+  touch-action: none;
+}
+.tx-stick span {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid #6b7579;
+  background: radial-gradient(circle at 38% 30%, #788286, #30373a 55%, #15181a);
+}
+
+.tx-buttons { display: grid; grid-template-columns: repeat(4, 1fr); }
+.tx-button { display: grid; justify-items: center; gap: 3px; }
+.tx-button button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #8b9498;
+  background: #e9ecec;
+  color: #1b1d21;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tx-button button:disabled { opacity: 0.45; cursor: default; }
+/* The blue backlight of the real buttons */
+.tx-button button[aria-pressed='true'] { background: #2f7bff; border-color: #9cc3ff; color: #fff; box-shadow: 0 0 12px #2f7bff; }
+.tx button:focus-visible, .tx input:focus-visible { outline: 2px solid #9ff0b8; outline-offset: 1px; }
+
+.tx-app { display: grid; gap: 7px; padding-top: 7px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.tx-app h3 { margin: 0; font-size: 12px; font-weight: 600; color: #b9c8bf; }
+.tx-app label span { display: flex; justify-content: space-between; }
+.tx-app input { width: 100%; margin: 4px 0 0; accent-color: #3fbf66; }
+.tx-estop { background: #c22a1b; }
+.tx-estop:hover { background: #db3625; }
+
+.speed-modes small { opacity: 0.75; }
+.speed-modes > small { padding: 0 8px 0 4px; }
+
+@media (pointer: coarse) {
+  .tx .segmented button { padding: 9px 2px; }
+  .tx-button button { width: 44px; height: 44px; }
+  .tx-stick { width: 96px; height: 96px; }
+  .tx-stick span { width: 42px; height: 42px; }
+}
+.tx .parts-toggle { width: 100%; }
+
+/* Keeps the control bar on one row next to the speed modes */
+@media (min-width: 1441px) {
+  .hud-controls:has(.speed-modes) { max-width: 100%; gap: 5px 9px; }
+  .speed-modes ~ .ctl-select select { max-width: 118px; }
+}
+
+/* Folded up, as on phones: the buttons stay in reach */
+.tx > .tx-buttons { padding: 0 10px 8px; }
+@media (max-width: 640px), (max-height: 440px) {
+  .tx .parts-toggle { padding: 7px 12px; }
+  .tx-message { padding-bottom: 5px; }
+}
+@media (max-height: 440px) {
+  .hud-left { overflow-y: auto; }
+  .tx { flex-shrink: 0; overflow: visible; }
+}
+@media (max-height: 440px) {
+  .tx-button button { width: 36px; height: 36px; }
+  /* The drive buttons need the place; the steering type can still be chosen in Test path mode */
+  .speed-modes ~ .ctl-select { display: none; }
+}

@@ -133,3 +133,49 @@ button:disabled { opacity: 0.4; }
   .limit { grid-column: 1; }
   .rc { gap: 6px 12px; }
 }
+
+/* Transmitter of the R5: buttons A to D with their blue backlight, switches E to H, and the app's cruise setting */
+.t12 { display: none; }
+.has-t12 .t12 { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.has-t12 #arm, .has-t12 .limit { display: none; }
+.has-t12 .keys { grid-template-columns: auto 1fr; gap: 10px 16px; }
+.has-t12 #estop { width: 72px; height: 72px; }
+.t12 .round { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
+.t12 .round button { min-height: 0; padding: 0; background: none; display: grid; justify-items: center; gap: 3px; }
+.t12 .round b { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #8b9498; background: #e9ecec; color: #1b1d21; }
+.t12 .round small { color: #93a39a; font-size: 11px; }
+.t12 .round [aria-pressed='true'] b { background: #2f7bff; border-color: #9cc3ff; color: #fff; box-shadow: 0 0 14px #2f7bff; }
+.switch { display: flex; align-items: center; }
+.switch b { width: 20px; }
+.switch[aria-label^='App'] b { width: 34px; }
+.switch button { flex: 1; min-width: 0; min-height: 42px; padding: 0 2px; border-radius: 0; background: #1b2022; border: 1px solid #3a4246; font-size: 12px; }
+.switch button:nth-of-type(1) { border-radius: 8px 0 0 8px; }
+.switch button:last-child { border-radius: 0 8px 8px 0; }
+.switch [aria-pressed='true'] { background: #1e4d2e; border-color: #3fbf66; font-weight: 600; }
+.cruise { display: grid; align-content: center; font-size: 12px; }
+.cruise span { display: flex; justify-content: space-between; }
+.cruise input { width: 100%; height: 26px; margin: 0; accent-color: #3fbf66; touch-action: none; }
+@media (orientation: portrait) {
+  .switch[aria-label^='Switch G'], .switch[aria-label^='Switch H'] { grid-column: 1 / -1; }
+}
+@media (orientation: portrait) and (max-height: 740px) {
+  .has-t12.rc { --stick: min(38vw, 21dvh); gap: 8px; }
+  .has-t12 #robot-id { display: none; }
+  .has-t12 #estop { width: 60px; height: 60px; border-width: 4px; font-size: 12px; }
+  .has-t12 .switch { grid-column: auto; }
+  .has-t12 .switch button { min-height: 38px; font-size: 11px; }
+}
+@media (orientation: landscape) {
+  .has-t12.rc { --stick: min(20vw, 50dvh, 200px); gap: 6px 14px; }
+  .has-t12 .screen { padding: 6px 12px; }
+  .has-t12 #robot-id { display: none; }
+  .has-t12 dl { display: flex; gap: 16px; }
+  .has-t12 dl div { display: flex; gap: 6px; align-items: baseline; }
+  .has-t12 .keys { gap: 6px 14px; }
+  .has-t12 .t12 { gap: 6px 10px; }
+  .t12 .round b { width: 36px; height: 36px; }
+  .t12 .round button { grid-auto-flow: column; align-items: center; gap: 5px; }
+  .switch button { min-height: 34px; }
+  .has-t12 #estop { width: 60px; height: 60px; min-height: 0; border-width: 4px; font-size: 12px; }
+  .has-t12 #leave { grid-column: auto; grid-row: auto; min-height: 40px; }
+}

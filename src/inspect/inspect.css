@@ -109,7 +109,9 @@
   .app .hud { top: 50px; }
 }
 @media (max-width: 640px) {
-  .view-switch { top: 8px; }
+  .view-switch { top: 8px; gap: 4px; padding-right: 8px; font-size: 12px; }
+  .view-switch .segmented button { padding: 5px 7px; }
+  .view-switch a { padding-left: 2px; }
   /* Full-width, two-column list that leaves the robot visible */
   .parts { width: auto; }
   .parts ul { display: grid; grid-template-columns: 1fr 1fr; }

@@ -2,7 +2,6 @@ import { Suspense, useEffect, useMemo } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer } from '@react-three/drei'
 import { softShadowTexture } from '../model/geometry.js'
-import R1Model from '../model/R1Model.jsx'
 import HighlightedParts from '../model/HighlightedParts.jsx'
 import ToolModel from '../model/ToolModel.jsx'
 import ViewController from './ViewController.jsx'
@@ -29,9 +28,9 @@ function GroundShadow({ position = [-0.02, -0.002, 0], size = [1.75, 0.95] }) {
   )
 }
 
-/** Shows the robot, or with `tool` that tool alone. `toolView`: { id, box, bounds } once its model is ready. */
+/** Shows the robot (see robots.js), or with `tool` that tool alone. `toolView`: { id, box, bounds } once its model is ready. */
 export default function ExplorerScene({
-  tool, toolView, onToolReady,
+  robot, tool, toolView, onToolReady,
   activeId, view, viewRef, overlayRef, redrawKey, onHoverPart, onSelectPart, onUserRotate,
 }) {
   return (
@@ -51,7 +50,7 @@ export default function ExplorerScene({
         </Suspense>
       ) : (
         <HighlightedParts activeId={activeId}>
-          <R1Model onHoverPart={onHoverPart} onSelectPart={onSelectPart} />
+          <robot.Model onHoverPart={onHoverPart} onSelectPart={onSelectPart} />
         </HighlightedParts>
       )}
 
@@ -60,7 +59,7 @@ export default function ExplorerScene({
       {toolView && <GroundShadow position={[0, -0.002, 0]} size={[(toolView.box.max.x - toolView.box.min.x) * 1.15, (toolView.box.max.z - toolView.box.min.z) * 1.15]} />}
 
       {/* A new key places the camera afresh for each subject */}
-      <ViewController key={toolView?.id ?? 'robot'} ref={viewRef} view={view} onUserMove={onUserRotate} {...(toolView && { bounds: toolView.bounds, minDistance: 0.5 })} />
+      <ViewController key={toolView?.id ?? 'robot'} ref={viewRef} view={view} onUserMove={onUserRotate} bounds={toolView?.bounds ?? robot.bounds} minDistance={toolView ? 0.5 : 1.1} />
       <OverlaySync overlayRef={overlayRef} redrawKey={redrawKey} />
     </Canvas>
   )

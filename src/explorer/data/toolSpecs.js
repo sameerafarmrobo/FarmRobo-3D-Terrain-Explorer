@@ -4,13 +4,18 @@ import { MODEL_URL as SPRAYER_URL } from '../../tools/htpSprayer.js'
 import { MOWER_URL } from '../../tools/mowerUnit.js'
 import { ROTAVATOR_URL } from '../../tools/rotavatorUnit.js'
 import { SEEDER_URL } from '../../tools/seederUnit.js'
+import { R5MowerBody } from '../../tools/models/R5Mower.jsx'
 
-// Tools of the individual viewer: only those with a CAD file. No sizes are written here: length, width and
-// height are measured in the loaded CAD model (scene/toolFrame.js).
+const published = (label, value) => ({ label, value, source: 'published' })
+
+// Tools of the individual viewer. All come from CAD files except the R5 mower (see there). No sizes are written here: length, width and
+// height are measured in the loaded model (scene/toolFrame.js).
 //
 //   source    the designers' STP file (for reference, not shown)
 //   models    its converted files and where they sit (m)
 //   extras    parts added in ToolModel.jsx that the STP file lacks; `added` names them (for reference, not shown)
+//   drawn     instead of `models`: a component drawn from photos; its sizes are shown as estimates
+//   specs     optional: published figures, listed after the sizes
 //   weight    optional, e.g. '85 kg'. The STP files hold none: add only a confirmed value
 
 export const TOOL_SPECS = [
@@ -71,5 +76,14 @@ export const TOOL_SPECS = [
     models: [{ url: MOWER_URL }],
     extras: 'mower',
     added: 'the lift arm bolts',
+  },
+  {
+    // The R5 has its own front mower, for which there is no CAD file yet
+    id: 'r5-mower',
+    name: 'Stubble Mower',
+    source: 'photos and product page of the R5',
+    models: [],
+    drawn: R5MowerBody,
+    specs: [published('Cutting width', '610 mm'), published('Weight', '45 kg')],
   },
 ]

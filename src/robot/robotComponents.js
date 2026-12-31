@@ -34,6 +34,17 @@ export const ROBOT_COMPONENTS = [
   { id: 'statusBeacon', label: 'Status Beacon', nodes: ['statusBeacon'] },
   { id: 'bumpers', label: 'Bumpers', nodes: ['frontBumper', 'rearBumper'] },
   { id: 'rearHitch', label: 'Rear Hitch', nodes: ['rearHitch'] },
+  // R5
+  { id: 'hood', label: 'Hood and Decks', nodes: ['hood'] },
+  { id: 'tracks', label: 'Tracks (both)', nodes: ['tracks'], group: true },
+  { id: 'leftTrack', label: 'Left Track', nodes: ['trackLeft'] },
+  { id: 'rightTrack', label: 'Right Track', nodes: ['trackRight'] },
+  { id: 'trackFrames', label: 'Track Frames', nodes: ['frames'] },
+  { id: 'equipmentBay', label: 'Rear Equipment Bay', nodes: ['bay'] },
+  { id: 'emergencyStop', label: 'Emergency Stop', nodes: ['estop'] },
+  { id: 'breaker', label: 'Circuit Breaker', nodes: ['breaker'] },
+  { id: 'powerSocket', label: 'Power Socket', nodes: ['socket'] },
+  { id: 'toolMount', label: 'Front Tool Mount', nodes: ['mount'] },
 ]
 
 /**

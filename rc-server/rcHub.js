@@ -181,6 +181,7 @@ export function createRcHub({ limits = LIMITS, port = PHONE_PORT, online = false
       }
       if (!mine()) return
       if (m.t === 'input') session.desktop.send({ t: 'input', lx: unit(m.lx), ly: unit(m.ly), rx: unit(m.rx), ry: unit(m.ry), speed: unit(m.speed) })
+      else if (m.t === 'tx') session.desktop.send({ t: 'tx', control: text(m.control), value: text(m.value) })
       else if (m.t === 'arm') session.desktop.send({ t: 'arm', on: m.on === true })
       else if (m.t === 'estop' || m.t === 'release') session.desktop.send({ t: m.t })
       else if (m.t === 'bye') end(session, 'phoneLeft')

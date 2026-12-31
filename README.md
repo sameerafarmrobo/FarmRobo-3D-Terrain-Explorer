@@ -55,6 +55,78 @@ returns to the robot. This is separate from the tools attached to the robot in t
   are no longer used.
 - `archive/r1v2-with-rotavator/` keeps the earlier model with the rotavator, its data and dimensions (not used by the app).
 
+## Robots: R1V2 and R5
+
+The bar at the top chooses the robot for the simulation, Robot View and the phone remote control (`selectRobot.js`).
+
+| | R1V2 | R5 |
+| --- | --- | --- |
+| Model | `R1Model.jsx`, `parts.js` | `R5Model.jsx`, `r5Parts.js`, `trackGeometry.js` |
+| Movable robot | `src/robot/R1Robot.jsx` | `src/robot/R5Robot.jsx` |
+| Dimensions for the simulation | `SIM_ROBOT` in `simRobot.js` | `SIM_R5` in `simRobot.js` |
+| Speeds and limits | `VEHICLE_CONFIG` | the same with `R5_CONFIG` on top (`vehicleConfig.js`) |
+| Tools | `ROBOT_TOOLS` in `toolRegistry.js` | `r5Mower` and `r5Sprayer` only, on the front mount |
+| Technical overview | `#/robot` | `#/robot/r5` |
+
+- **R5 sources:** there is no CAD. Published figures are in `R5_PUBLISHED` and `r5Data.js`; everything in `R5` was read from
+  photos and scaled to the published size (about 3 cm accuracy). Replace it with measurements when available.
+- **R5 driving:** each track rests on its two wheels and three rollers (`bridgeTracks` in `vehicleModel.js`). On the test
+  path it drives the published 3.8 km/h. The path has no rocks for it, because its climbing ability is not published.
+- **R5 stubble mower:** its own front mower, drawn from photos (`r5MowerUnit.js`, `r5MowerParts.js`). It is not the R1V2's
+  mower CAD. Published: 610 mm cutting width, 45 kg. The rest is estimated. The panel shows the area mown (`mowing.js`,
+  overlaps counted once) and the share of the stubble that is cut.
+- **R5 sprayer:** the HTP Adjustable CAD on the front mount, with a separate 30 l tank on the rear cover (`r5SprayerUnit.js`).
+  Provisional: no photo of this combination exists here, so its position, the adapter and the tank shape are placeholders.
+
+## Speed modes
+
+`src/sim/speedModes.js` holds them per robot: Slow 2, Medium 4.3, High 6 km/h for manual driving and at most 4.3 km/h when the
+robot drives by itself. These are intended simulator speeds, **not confirmed hardware figures** (the R5 page says about 3.8 km/h).
+Once the real top speed of a robot is known, enter it as `confirmedMax`: no mode can then go faster. Terrain makes the robot slower
+still. Reverse speed is a separate placeholder in `vehicleConfig.js`.
+
+## R5 transmitter
+
+`src/transmitter` follows section 3.3 of the R5 manual (Skydroid T12, Agri version). The panel, the keyboard and the phone work on the
+same state in `transmitter.js`. By hand, the R5 only drives while it is armed.
+
+| Control | Function | Key |
+| --- | --- | --- |
+| Left / right stick | forward, reverse / left, right | W S / A D |
+| A, C, D | arm, tool, lights (B is not used) | Q, T, L |
+| E, F | not used; if one is down the robot does not move | |
+| G | cruise, medium, high | 2, 3 |
+| H | actuator up, stop, down (mower only) | R, F |
+| FarmRobo app | Manual or Cruise mode, cruise speed, E-stop | X = E-stop |
+
+- **Slow** (key 1) is a simulator setting. Switch G has no position for it.
+- **Cruise** needs the app in Cruise mode, the robot armed and G on the left. The speed is a share of the High mode. Moving the throttle ends it; to resume: A off, A on, G from the middle to the left.
+- **Assumed, not in the manual:** the tool only runs while armed; the stick sets any speed up to the limit of the mode; with G on the left, but no cruise, the medium limit applies.
+- **Placeholders:** travel and speed of the actuator, and position and beam of the light (no lamps are visible in the photos).
+
+## Agricultural fields
+
+`src/fields` holds three fields, chosen under **Fields** next to the test terrains:
+
+| Field | R1V2 | R5 |
+| --- | --- | --- |
+| Seeding land | Seeder | – (no seeder) |
+| Stubble field | Stubble Mower | Stubble Mower |
+| Row crops (tomato, chilli, brinjal, dragon fruit) | HTP Sprayer, Rotavator | HTP Sprayer |
+
+- `fieldSetup.js`: options and layout. `work` is the polygon that is worked, `boundary` the fence 4.2 m outside it (room to turn). The
+  row spacing cannot go below robot + tool + crop width + 10 cm on each side.
+- `fieldMap.js`: 5 cm map of what is done. It gives the percentage, the colour of the worked soil, the small map and the plan of what is left.
+- **Autonomous** (`fieldRun.js`): passes along the rows (`planner.js`), the way between them (`route.js`), curves round obstacles
+  (`avoid.js`). It only knows obstacles the simulated sensor (`sensor.js`) has seen. In row crops there is no room to go round a rock: the
+  robot backs out and works the row from the other end. The tool is raised between the passes. After manual driving it plans what is left.
+- The fields are clear of rocks and shrubs. `obstacles: true` in `fieldSetup.js` puts them back, to test the avoidance.
+- **Manual**: speeds, keyboard, phone and R5 transmitter work as on the test terrains. `safetyStop.js` stops the robot in front of the
+  fence, shrubs and dragon fruit posts. Crop plants that are driven over lie down and are counted.
+- Placeholders: sensor range 5 m and angle ±75°, 8 cm obstacle height, 25 cm clearance, soil values, crop sizes and spacings. The R5 manual
+  lists obstacle detection for the Coir version only.
+- The seeder CAD has three rows at 457 mm. Two units leave out the middle one; four units need another CAD file.
+
 ## Phone remote control (RC)
 
 The **RC** button in the simulation controls shows a QR code. A phone on the same Wi-Fi that scans it becomes the remote
@@ -69,7 +141,7 @@ relay: it needs the online server below, and then the phone may be on any networ
 
 - **Driving:** `rcLink.js` turns the sticks into the same `{ throttle, steer }` as the keyboard, so `vehicleModel.js` still
   does acceleration, braking and all rock, tilt and chassis checks. Left stick: drive and steer. Right stick: the same at
-  35 % (`FINE` in `sticks.js`). A key pressed on the desktop goes before the phone.
+  35 % (`FINE` in `sticks.js`). With the R5 the phone shows its transmitter instead. A key pressed on the desktop goes before the phone.
 - **Session:** the code works for one phone, once, within 2 minutes. That phone may come back within 20 s after a dropped
   connection. A session lasts at most 1 hour. See `LIMITS` in `rcHub.js`.
 - **Stopping:** the robot stops at once on emergency stop, when the phone disconnects, or after 0.5 s without a signal, and

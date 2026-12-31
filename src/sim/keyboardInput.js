@@ -9,7 +9,7 @@ const KEYS = {
 }
 const DRIVE_CODES = new Set(Object.values(KEYS).flat())
 
-const isTyping = (e) => {
+export const isTyping = (e) => {
   const t = e.target
   return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
 }

@@ -28,18 +28,18 @@ function moulded(length, width, height, flute = 0) {
   return g.rotateX(-Math.PI / 2).translate(0, e, 0)
 }
 
-function build({ x, length, foot, body, top, deckY, stepY, outlet }) {
+function build({ x, length, foot, body, top, deckY, stepY, outlet, lid: { r, z } }) {
   const p = pieces()
   p.add(moulded(length - 0.01, foot, stepY - deckY + 0.03), WHITE, { at: [x, deckY, 0] })
   p.add(moulded(length, body, top - stepY, 0.014), WHITE, { at: [x, stepY, 0] })
   // Filler: neck, black screw lid with grips, breather
-  const lid = [x + 0.03, top, 0.06]
-  p.cyl(0.118, 0.012, [lid[0], top + 0.004, lid[2]], 'y', '#5b4a40', { seg: 40 })
-  p.cyl([0.1, 0.106], 0.028, [lid[0], top + 0.022, lid[2]], 'y', C.black, { seg: 40 })
-  p.ring(0.082, 0.005, [lid[0], top + 0.036, lid[2]], 'y', C.dark)
+  const lid = [x + 0.03 * (r / 0.118), top, z]
+  p.cyl(r, 0.012, [lid[0], top + 0.004, lid[2]], 'y', '#5b4a40', { seg: 40 })
+  p.cyl([r - 0.018, r - 0.012], 0.028, [lid[0], top + 0.022, lid[2]], 'y', C.black, { seg: 40 })
+  p.ring(r - 0.036, 0.005, [lid[0], top + 0.036, lid[2]], 'y', C.dark)
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2
-    p.box([0.008, 0.022, 0.012], [lid[0] + Math.cos(a) * 0.105, top + 0.021, lid[2] + Math.sin(a) * 0.105], C.black, { rot: [0, -a, 0] })
+    p.box([0.008, 0.022, 0.012], [lid[0] + Math.cos(a) * (r - 0.013), top + 0.021, lid[2] + Math.sin(a) * (r - 0.013)], C.black, { rot: [0, -a, 0] })
   }
   p.cyl(0.012, 0.014, [lid[0], top + 0.042, lid[2]], 'y', C.dark)
   // Hose connection
@@ -64,9 +64,9 @@ function labelTexture(text) {
   return t
 }
 
-/** Separate module on the robot's rear deck. Drawn in the robot frame. */
-export default function WaterTank({ litres }) {
-  const tank = useMemo(() => tankSpec(litres), [litres])
+/** Separate module on the robot's rear deck. Drawn in the robot frame. `spec`: a tank other than the R1V2's. */
+export default function WaterTank({ litres, spec }) {
+  const tank = useMemo(() => spec ?? tankSpec(litres), [litres, spec])
   const parts = useMemo(() => build(tank), [tank])
   const label = useMemo(() => labelTexture(`${tank.litres} LTR`), [tank])
   const y = tank.top - 0.075

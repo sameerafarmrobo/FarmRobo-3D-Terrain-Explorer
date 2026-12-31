@@ -15,6 +15,8 @@ import ToolCamera from '../tools/ToolCamera.jsx'
 import RobotController from '../sim/RobotController.jsx'
 import { placeOnTerrain } from '../robot/placeOnTerrain.js'
 import { COURSE } from '../sim/obstacleCourse.js'
+import FieldWorld from '../fields/FieldWorld.jsx'
+import { isField } from '../fields/fieldSetup.js'
 import { simControls, useStore } from '../sim/simStore.js'
 
 // Initial view: ahead and to the left of the robot at the course start, looking
@@ -27,6 +29,7 @@ const CAMERA_TARGET = [SX, startY + 0.65, SZ] // stable reference: OrbitControls
 /** Everything that depends on the selected terrain type. */
 function World() {
   const { terrain } = useStore(simControls)
+  if (isField(terrain)) return <FieldWorld terrain={terrain} />
   return (
     <>
       <Ground terrain={terrain} />

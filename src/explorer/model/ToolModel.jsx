@@ -37,14 +37,9 @@ function Extras({ id }) {
   return BOLTS[id]?.map((make, i) => <Parts key={i} of={make()} />) ?? null
 }
 
-/**
- * One tool on its own, true to size, standing on the floor in the middle of the view.
- * onReady receives the box (THREE.Box3) of the CAD parts.
- */
-export default function ToolModel({ tool, onReady }) {
+/** The converted CAD files of a tool. */
+function CadModel({ tool, ref }) {
   const files = useGLTF(tool.models.map((m) => m.url), false, false)
-  const invalidate = useThree((s) => s.invalidate)
-  const placed = useRef()
   const cad = useMemo(() => {
     const group = new THREE.Group()
     files.forEach((file, i) => {
@@ -54,21 +49,33 @@ export default function ToolModel({ tool, onReady }) {
     })
     return group
   }, [files, tool])
+  return <primitive ref={ref} object={cad} />
+}
+
+/**
+ * One tool on its own, true to size, standing on the floor in the middle of the view.
+ * onReady receives the box (THREE.Box3) of the tool, without the `extras`.
+ */
+export default function ToolModel({ tool, onReady }) {
+  const invalidate = useThree((s) => s.invalidate)
+  const placed = useRef()
+  const model = useRef()
+  const Drawn = tool.drawn
 
   useLayoutEffect(() => {
     placed.current.position.set(0, 0, 0)
     placed.current.updateWorldMatrix(true, true)
-    const box = new THREE.Box3().setFromObject(cad)
+    const box = new THREE.Box3().setFromObject(model.current)
     const center = box.getCenter(new THREE.Vector3())
     const shift = new THREE.Vector3(-center.x, -box.min.y, -center.z)
     placed.current.position.copy(shift)
     onReady({ id: tool.id, box: box.translate(shift) })
     invalidate()
-  }, [cad, tool, onReady, invalidate])
+  }, [tool, onReady, invalidate])
 
   return (
     <group ref={placed} dispose={null}>
-      <primitive object={cad} />
+      {Drawn ? <group ref={model}><Drawn /></group> : <CadModel ref={model} tool={tool} />}
       <Extras id={tool.extras} />
     </group>
   )

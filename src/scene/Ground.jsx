@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { getTerrainMeshHeight, TERRAIN_SEGMENTS, TERRAIN_SIZE } from './terrain/heightField.js'
 import { DETAIL_PATCH, getPatchGrid, hasDetail } from './terrain/terrainDetail.js'
 import { groundColor, GROUND_MATERIAL } from './terrain/terrainPalette.js'
+import { gridGeometry } from './terrain/gridGeometry.js'
 import { createSoilDetailTexture } from './terrain/soilTexture.js'
 
 const HALF = TERRAIN_SIZE / 2
@@ -88,54 +89,7 @@ const getBase = () => (baseCache ??= buildBaseGeometry())
 /** High-resolution ground along the test path, built from the shared patch grid. */
 function buildPatchGeometry(terrainId) {
   const grid = getPatchGrid(terrainId)
-  const { nx, nz, dx, dz, heights } = grid
-  const positions = new Float32Array(nx * nz * 3)
-  const uvs = new Float32Array(nx * nz * 2)
-  for (let iz = 0; iz < nz; iz++) {
-    for (let ix = 0; ix < nx; ix++) {
-      const k = ix + iz * nx
-      const x = DETAIL_PATCH.minX + ix * dx
-      const z = DETAIL_PATCH.minZ + iz * dz
-      positions[k * 3] = x
-      positions[k * 3 + 1] = heights[k]
-      positions[k * 3 + 2] = z
-      uvs[k * 2] = (x + HALF) / TERRAIN_SIZE // same UV mapping as the base plane
-      uvs[k * 2 + 1] = 1 - (z + HALF) / TERRAIN_SIZE
-    }
-  }
-  // Same triangle split as the physics sampler: (a, b, d) and (b, c, d), counter-clockwise from above.
-  const index = new Uint32Array((nx - 1) * (nz - 1) * 6)
-  let t = 0
-  for (let iz = 0; iz < nz - 1; iz++) {
-    for (let ix = 0; ix < nx - 1; ix++) {
-      const a = ix + iz * nx
-      const d = a + 1
-      const b = a + nx
-      const c = b + 1
-      index[t++] = a; index[t++] = b; index[t++] = d
-      index[t++] = b; index[t++] = c; index[t++] = d
-    }
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
-  geometry.setIndex(new THREE.BufferAttribute(index, 1))
-  geometry.computeVertexNormals()
-
-  const nrm = geometry.attributes.normal
-  const colors = new Float32Array(nx * nz * 3)
-  const col = new THREE.Color()
-  for (let k = 0; k < nx * nz; k++) {
-    const x = positions[k * 3]
-    const z = positions[k * 3 + 2]
-    groundColor(terrainId, x, z, 1 - nrm.getY(k), col, heights[k] - getTerrainMeshHeight(x, z))
-    colors[k * 3] = col.r
-    colors[k * 3 + 1] = col.g
-    colors[k * 3 + 2] = col.b
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  geometry.computeBoundingSphere()
-  return geometry
+  return gridGeometry(grid, DETAIL_PATCH.minX, DETAIL_PATCH.minZ, (x, z, slope, out, height) => groundColor(terrainId, x, z, slope, out, height - getTerrainMeshHeight(x, z)))
 }
 
 // ------------------------------------------------------------ component

@@ -87,13 +87,13 @@ const water = once(() => new THREE.ShaderMaterial({
 }))
 
 /** HTP Adjustable Sprayer from the CAD file, with hoses added. */
-export default function Sprayer({ litres }) {
+export default function Sprayer({ litres, feed }) {
   const { scene } = useGLTF(MODEL_URL, false, false)
   const hoses = useRef([])
   const fittings = useRef([])
   const sheets = useRef()
   const shown = useRef(false)
-  const suction = useMemo(() => suctionHoses(litres).map((p) => hoseGeometry(p, SUCTION_RADIUS, 90)), [litres])
+  const suction = useMemo(() => suctionHoses(litres, feed).map((p) => hoseGeometry(p, SUCTION_RADIUS, 90)), [litres, feed])
 
   const nodes = useRef(null)
   useLayoutEffect(() => {

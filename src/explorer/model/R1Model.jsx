@@ -1,20 +1,18 @@
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 import * as THREE from 'three'
 import { HITCH, R1, STRUT, WHEELS } from './parts.js'
 import {
   coilSpring,
   frontTrim,
   loft,
-  logoTexture,
   taperedBox,
   treadLugs,
   tyreCarcass,
 } from './geometry.js'
+import { ALONG_X, ALONG_Z, SIDES } from './axes.js'
+import { Beam, Box, Cyl, Geo, Logo, Mat } from './primitives.jsx'
 
 const C = R1.colors
-const SIDES = [-1, 1]
-const ALONG_Z = [Math.PI / 2, 0, 0]
-const ALONG_X = [0, 0, Math.PI / 2]
 
 // ---- Shared geometry (built once) ------------------------------------------
 
@@ -75,62 +73,6 @@ const HITCH_POST = cutSheet(
 const TYRE = tyreCarcass(R1.wheelRadius, R1.wheelWidth)
 const LUGS = treadLugs(R1.wheelRadius, R1.wheelWidth, 12)
 const SPRING = coilSpring(0.03, 0.2, 7, 0.006)
-
-// ---- Small building blocks -------------------------------------------------
-
-function Mat({ color, metal = 0.1, rough = 0.6, ...props }) {
-  return <meshStandardMaterial color={color} metalness={metal} roughness={rough} side={THREE.DoubleSide} {...props} />
-}
-
-function Box({ size, color, metal, rough, ...props }) {
-  return (
-    <mesh {...props}>
-      <boxGeometry args={size} />
-      <Mat color={color} metal={metal} rough={rough} />
-    </mesh>
-  )
-}
-
-function Cyl({ r, h, r2 = r, seg = 28, color, metal, rough, ...props }) {
-  return (
-    <mesh {...props}>
-      <cylinderGeometry args={[r, r2, h, seg]} />
-      <Mat color={color} metal={metal} rough={rough} />
-    </mesh>
-  )
-}
-
-function Geo({ geometry, color, metal, rough, ...props }) {
-  return (
-    <mesh geometry={geometry} {...props}>
-      <Mat color={color} metal={metal} rough={rough} />
-    </mesh>
-  )
-}
-
-const UP = new THREE.Vector3(0, 1, 0)
-
-/** Straight member between two points: round if `r` is given, else rectangular [thickness, width]. */
-function Beam({ from, to, r, section, ...props }) {
-  const a = new THREE.Vector3(...from)
-  const dir = new THREE.Vector3(...to).sub(a)
-  const len = dir.length()
-  const place = {
-    position: a.addScaledVector(dir, 0.5).toArray(),
-    quaternion: new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize()),
-  }
-  return r ? <Cyl r={r} h={len} seg={16} {...place} {...props} /> : <Box size={[section[0], len, section[1]]} {...place} {...props} />
-}
-
-function Logo({ size, ...props }) {
-  const map = useMemo(() => logoTexture(C.logo), [])
-  return (
-    <mesh {...props} userData={{ noEdges: true }}>
-      <planeGeometry args={[size, size]} />
-      <meshBasicMaterial map={map} transparent alphaTest={0.05} polygonOffset polygonOffsetFactor={-2} />
-    </mesh>
-  )
-}
 
 // ---- Robot parts -----------------------------------------------------------
 

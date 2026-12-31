@@ -8,12 +8,12 @@ import { SIM_ROBOT } from './simRobot.js'
  * Used for initial placement and camera framing; the moving robot is posed by
  * the vehicle simulation in src/sim/vehicleModel.js.
  */
-export function placeOnTerrain(x, z, yaw = 0) {
+export function placeOnTerrain(x, z, yaw = 0, robot = SIM_ROBOT) {
   const cos = Math.cos(yaw)
   const sin = Math.sin(yaw)
 
   const h = {}
-  for (const { id, position } of SIM_ROBOT.wheelMounts) {
+  for (const { id, position } of robot.wheelMounts) {
     const [lx, , lz] = position
     // Rotate local mount offset by yaw around Y
     const wx = x + lx * cos + lz * sin
@@ -26,8 +26,8 @@ export function placeOnTerrain(x, z, yaw = 0) {
   const left = (h.frontLeft + h.rearLeft) / 2
   const right = (h.frontRight + h.rearRight) / 2
 
-  const pitch = Math.atan2(front - rear, SIM_ROBOT.wheelBase)
-  const roll = Math.atan2(left - right, SIM_ROBOT.trackWidth)
+  const pitch = Math.atan2(front - rear, robot.wheelBase)
+  const roll = Math.atan2(left - right, robot.trackWidth)
   const y = (front + rear) / 2
 
   return { position: [x, y, z], rotation: [roll, yaw, pitch, 'YZX'] }

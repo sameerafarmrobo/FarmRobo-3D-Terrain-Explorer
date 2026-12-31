@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './explorer.css'
 import { useRobotData } from './data/useRobotData.js'
 import { TOOL_SPECS } from './data/toolSpecs.js'
+import { robotFromHash, ROBOTS } from './robots.js'
 import ExplorerScene from './scene/ExplorerScene.jsx'
 import { DEFAULT_VIEW, getView } from './scene/views.js'
 import { toolFrame } from './scene/toolFrame.js'
@@ -15,7 +16,13 @@ import ViewBar from './ui/ViewBar.jsx'
 const NO_COMPONENTS = []
 
 /** Interactive technical overview of a FarmRobo robot, and of each of its tools on its own. */
-export default function RobotExplorer({ robotId = 'r1v2' }) {
+export default function RobotExplorer({ hash }) {
+  const robotId = robotFromHash(hash)
+  return <Overview key={robotId} robotId={robotId} /> // the key starts each robot with a fresh view
+}
+
+function Overview({ robotId }) {
+  const config = ROBOTS[robotId]
   const { robot, error } = useRobotData(robotId)
   const [hoveredId, setHoveredId] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
@@ -30,7 +37,7 @@ export default function RobotExplorer({ robotId = 'r1v2' }) {
 
   const select = useCallback((id) => setSelectedId((current) => (current === id ? null : id)), [])
   const tool = TOOL_SPECS.find((t) => t.id === toolId)
-  const toolView = useMemo(() => (tool && readyTool?.id === tool.id ? { ...readyTool, ...toolFrame(readyTool.box) } : null), [tool, readyTool])
+  const toolView = useMemo(() => (tool && readyTool?.id === tool.id ? { ...readyTool, ...toolFrame(readyTool.box, !!tool.drawn) } : null), [tool, readyTool])
   const showTool = (id) => {
     if (id === toolId) return
     setToolId(id)
@@ -65,6 +72,11 @@ export default function RobotExplorer({ robotId = 'r1v2' }) {
         </h1>
         <span className="rx-view-title">{view ? getView(view).title : 'Free view'}</span>
         {robot.isDemo && !tool && <span className="rx-demo-banner">Demo data, not live</span>}
+        <nav className="rx-robots" aria-label="Robot">
+          {Object.values(ROBOTS).map(({ id, name }) => (
+            <a key={id} href={id === 'r1v2' ? '#/robot' : `#/robot/${id}`} aria-current={id === robotId ? 'page' : undefined}>{name}</a>
+          ))}
+        </nav>
         <a href="#/">Terrain simulator</a>
       </header>
 
@@ -81,6 +93,7 @@ export default function RobotExplorer({ robotId = 'r1v2' }) {
         )}
         <div className="rx-stage">
           <ExplorerScene
+            robot={config}
             tool={tool}
             toolView={toolView}
             onToolReady={setReadyTool}
@@ -102,7 +115,8 @@ export default function RobotExplorer({ robotId = 'r1v2' }) {
           tooltipId={hoveredId}
           showMarkers={markers}
           showDimensions={dimensions && (!tool || !!toolView)}
-          lines={toolView?.dimensions}
+          anchors={config.anchors}
+          lines={toolView?.dimensions ?? config.dimensions}
           onHover={setHoveredId}
           onSelect={select}
         />
@@ -123,7 +137,7 @@ export default function RobotExplorer({ robotId = 'r1v2' }) {
           dimensions={dimensions}
           onDimensions={() => setDimensions((d) => !d)}
         />
-        <ToolBar toolId={toolId} onSelect={showTool} />
+        <ToolBar robot={config} toolId={toolId} onSelect={showTool} />
       </footer>
     </main>
   )

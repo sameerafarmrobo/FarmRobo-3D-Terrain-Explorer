@@ -17,6 +17,7 @@
 //   lateralDrift    sideways sliding (m/s per m/s of speed) on slippery ground
 //   rockScatter     density of scattered rocks (1 = Stage 2 rock field)
 //   courseRocks     whether the Stage 2 rock-crossing rocks are placed on the path
+//   stoneRise       optional: height (m) of loose stones that tyres and tracks simply roll over
 //   trackMarks      tyre imprint colour/opacity left behind (null = none)
 
 export const TERRAINS = {
@@ -94,5 +95,14 @@ export const TERRAINS = {
   },
 }
 
+/** The test terrains. */
 export const TERRAIN_IDS = Object.keys(TERRAINS)
+
+// Soil of the three fields (src/fields). Same meaning, same warning: placeholders.
+const FIELD_SOIL = { ...TERRAINS.grass, rockScatter: 0, stoneRise: 0.045, trackMarks: { color: '#2e1d12', opacity: 0.4 } }
+Object.assign(TERRAINS, {
+  seeding: { ...FIELD_SOIL, id: 'seeding', label: 'Seeding land', description: 'Rotovated land, ready for seeding', speedFactor: 0.9, slipBase: 0.06, sinkBase: 0.015 },
+  stubble: { ...FIELD_SOIL, id: 'stubble', label: 'Stubble field', description: 'Harvested field with stubble, weeds and small bushes', speedFactor: 0.95, trackMarks: { color: '#4a4122', opacity: 0.3 } },
+  crops: { ...FIELD_SOIL, id: 'crops', label: 'Row crops', description: 'Crop rows with room for the robot between them', speedFactor: 0.95 },
+})
 export const DEFAULT_TERRAIN = 'rock'
