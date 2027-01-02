@@ -34,7 +34,7 @@ function groundLift(mount, { halfWidth, front, back }) {
 
 /**
  * Mounting position of the robot (`toolX`). Rendered inside the robot, it holds the active tool: origin on
- * the ground below the rear hitch plate of the R1V2, or below the front brackets of the R5. +X forward.
+ * the ground below the rear hitch plate of the R1V2, below the front brackets of the R5 (mower), or behind it (sprayer). +X forward.
  * Tools with a lift follow the ground and are raised in reverse. While the R5 is driven by hand its transmitter
  * switches the tool on and off and raises it; otherwise a tool runs whenever the robot moves.
  */
@@ -135,5 +135,5 @@ export default function ToolMount() {
     actuator.raise = 0
   }, [activeId])
 
-  return activeId ? <MountedTool key={activeId} tool={TOOLS[activeId]} x={SIM_ROBOTS[robot].toolX} /> : null
+  return activeId ? <MountedTool key={activeId} tool={TOOLS[activeId]} x={TOOLS[activeId].mountX ?? SIM_ROBOTS[robot].toolX} /> : null
 }

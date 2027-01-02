@@ -73,6 +73,9 @@ export const NOZZLES = [
 export const NOZZLE = { x: -0.356, y: 0.72 }
 export const nozzlePoint = ({ side, z }) => armPoint(side, NOZZLE.x, NOZZLE.y, z)
 
+/** Middle of the four bolts under the pump unit, on the face it stands on, and their distance from it. */
+export const PUMP_BOLTS = { x: 0.073, y: 0.61, z: -0.019, along: 0.0575, across: 0.053 }
+
 /** Connections found in the CAD model. */
 export const PORTS = {
   pumpOut: { 1: [0.123, 0.729, -0.256], '-1': [0.023, 0.729, -0.256] }, // one outlet per arm

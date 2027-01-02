@@ -71,6 +71,7 @@
   font-size: 12px;
 }
 .tool-settings .segmented { display: grid; grid-template-columns: 1fr 1fr; }
+.tool-settings .tank-size { display: grid; gap: 4px; }
 .tool-settings label { display: grid; grid-template-columns: 62px 1fr 56px; align-items: center; gap: 6px; }
 .tool-settings input { width: 100%; min-width: 0; margin: 0; accent-color: #3fbf66; cursor: pointer; }
 .tool-settings output { text-align: right; font-variant-numeric: tabular-nums; }

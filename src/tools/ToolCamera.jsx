@@ -5,7 +5,7 @@ import { livePose, simControls, useStore } from '../sim/simStore.js'
 import { tools } from './toolStore.js'
 
 const VIEW_FROM = new THREE.Vector3(-2.6, 1.9, 3.8) // behind, to the robot's right: the sunlit side
-const VIEW_FROM_FRONT = new THREE.Vector3(2.5, 1.5, 2.6) // the tools of the R5 are at its front
+const VIEW_FROM_FRONT = new THREE.Vector3(2.5, 1.5, 2.6) // the mower of the R5 is at its front
 const DURATION = 1.1 // s
 const UP = new THREE.Vector3(0, 1, 0)
 const smooth = (t) => t * t * (3 - 2 * t)
@@ -37,7 +37,7 @@ export default function ToolCamera() {
     if (!m || !controls) return
     if (!m.from) {
       const portrait = size.width < size.height
-      const goal = (simControls.get().robot === 'r5' ? VIEW_FROM_FRONT : VIEW_FROM).clone().applyAxisAngle(UP, livePose.yaw).multiplyScalar(portrait ? 1.45 : 1)
+      const goal = (tools.get().activeId === 'r5Mower' ? VIEW_FROM_FRONT : VIEW_FROM).clone().applyAxisAngle(UP, livePose.yaw).multiplyScalar(portrait ? 1.45 : 1)
       m.from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target))
       m.to = new THREE.Spherical().setFromVector3(goal)
       m.turn = Math.atan2(Math.sin(m.to.theta - m.from.theta), Math.cos(m.to.theta - m.from.theta))

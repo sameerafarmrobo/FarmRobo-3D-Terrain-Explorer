@@ -1,6 +1,7 @@
 import { createStore, simControls } from '../sim/simStore.js'
 import { CROPS } from './crops.js'
 import { isSprayer, machine, machineHalfWidth, OUTER_NOZZLE, SEEDER_SPACING, sprayArms } from './machines.js'
+import { DEFAULT_LITRES } from '../tools/r5SprayerUnit.js'
 
 // The three agricultural fields: what the user chose, and the layout that follows from it. Metres, world
 // frame: passes and crop rows run along X. No React and no Three.js here, so it also runs in Node tests.
@@ -26,8 +27,8 @@ export const MAX_ROW_SPACING = 4
 /** Free space (m) kept between the machine and the crop on each side. PLACEHOLDER. */
 export const CROP_CLEARANCE = 0.1
 
-/** `tool` follows the fitted tool (tools/toolStore.js). obstacles: rocks, stones and a shrub on the fields; off, the fields are clear. */
-export const fieldSetup = createStore({ size: 'small', shape: 'rectangle', crop: 'tomato', stage: 'growing', rowSpacing: 0, seederUnits: 3, tool: null, obstacles: false })
+/** `tool` follows the fitted tool (tools/toolStore.js). tankLitres: water tank of the R5. obstacles: rocks, stones and a shrub on the fields; off, the fields are clear. */
+export const fieldSetup = createStore({ size: 'small', shape: 'rectangle', crop: 'tomato', stage: 'growing', rowSpacing: 0, seederUnits: 3, tool: null, tankLitres: DEFAULT_LITRES, obstacles: false })
 
 export const cropSize = ({ crop, stage }) => CROPS[crop].stages[stage]
 /** Height (m) the spray arms have to clear. */
@@ -38,7 +39,7 @@ const cropTools = (setup, robot) => (setup.tool ? [setup.tool] : FIELDS.crops.to
 export function minRowSpacing(setup = fieldSetup.get(), robot = simControls.get().robot) {
   const size = cropSize(setup)
   const { width } = size
-  const half = Math.max(...cropTools(setup, robot).map((tool) => machineHalfWidth(robot, tool, { cropHeight: topOf(size) })))
+  const half = Math.max(...cropTools(setup, robot).map((tool) => machineHalfWidth(robot, tool, { cropHeight: topOf(size), litres: setup.tankLitres })))
   return Math.ceil((2 * (half + CROP_CLEARANCE) + width) * 20) / 20 // full 5 cm
 }
 
@@ -150,7 +151,7 @@ function buildLayout(id, setup, spacing) {
   if (crop) {
     const { robot } = simControls.get()
     crop.arms = isSprayer(setup.tool) ? sprayArms(topOf(crop)) : null
-    reach = Math.max(...cropTools(setup, robot).map((tool) => machine(robot, tool, { cropHeight: topOf(crop) }).reach))
+    reach = Math.max(...cropTools(setup, robot).map((tool) => machine(robot, tool, { cropHeight: topOf(crop), litres: setup.tankLitres }).reach))
     let count = Math.floor((landWidth + CROP_EXTRA - crop.width) / spacing + 1e-6) + 1
     // Horizontal arms spray two whole rows at a time
     if (crop.arms === 'horizontal') count -= count % 2
@@ -197,7 +198,7 @@ export function fieldLayout(id) {
 
 function findLayout(id, s) {
   const base = `${id} ${s.size} ${s.shape} ${s.obstacles}`
-  const key = id === 'crops' ? `${base} ${s.crop} ${s.stage} ${rowSpacing(s).toFixed(2)} ${s.tool} ${simControls.get().robot}` : `${base} ${s.tool === 'trailer'}`
+  const key = id === 'crops' ? `${base} ${s.crop} ${s.stage} ${rowSpacing(s).toFixed(2)} ${s.tool} ${simControls.get().robot} ${s.tankLitres}` : `${base} ${s.tool === 'trailer'}`
   if (!cache.has(key)) {
     if (cache.size > 30) cache.clear() // moving the spacing slider makes many
     cache.set(key, { key, ...buildLayout(id, fieldSetup.get(), rowSpacing()) })

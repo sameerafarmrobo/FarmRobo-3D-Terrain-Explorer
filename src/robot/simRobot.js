@@ -54,7 +54,7 @@ export const SIM_R5 = {
   wheelBase: T.front.x - T.rear.x,
   trackWidth: 2 * T.z,
   wheelMounts: [trackWheel('frontLeft', T.front, -1), trackWheel('frontRight', T.front, 1), trackWheel('rearLeft', T.rear, -1), trackWheel('rearRight', T.rear, 1)],
-  toolX: R5.mount.x, // tools go on the front mount
+  toolX: R5.mount.x, // the mower goes on the front mount, the sprayer behind the robot (r5SprayerUnit.js)
   trackRollers: { x: [-0.14, 0.02, 0.18], radius: T.front.r },
   undersidePoints: [
     ...[-0.36, -0.18, 0, 0.18, 0.36].flatMap((x) => [-0.12, 0, 0.12].map((z) => [x, R5_PUBLISHED.clearance, z])),

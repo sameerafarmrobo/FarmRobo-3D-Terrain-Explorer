@@ -28,7 +28,7 @@ function moulded(length, width, height, flute = 0) {
   return g.rotateX(-Math.PI / 2).translate(0, e, 0)
 }
 
-function build({ x, length, foot, body, top, deckY, stepY, outlet, lid: { r, z } }) {
+function build({ x, length, foot, body, top, deckY, stepY, outlet, lowOutlet, lid: { r, z } }) {
   const p = pieces()
   p.add(moulded(length - 0.01, foot, stepY - deckY + 0.03), WHITE, { at: [x, deckY, 0] })
   p.add(moulded(length, body, top - stepY, 0.014), WHITE, { at: [x, stepY, 0] })
@@ -42,6 +42,12 @@ function build({ x, length, foot, body, top, deckY, stepY, outlet, lid: { r, z }
     p.box([0.008, 0.022, 0.012], [lid[0] + Math.cos(a) * (r - 0.013), top + 0.021, lid[2] + Math.sin(a) * (r - 0.013)], C.black, { rot: [0, -a, 0] })
   }
   p.cyl(0.012, 0.014, [lid[0], top + 0.042, lid[2]], 'y', C.dark)
+  if (lowOutlet) {
+    // Hose connection through the back wall
+    p.cyl(0.026, 0.014, [outlet[0], outlet[1], outlet[2]], 'x', C.black, { seg: 6 })
+    p.cyl(0.017, 0.034, [outlet[0] - 0.018, outlet[1], outlet[2]], 'x', C.black)
+    return p.build()
+  }
   // Hose connection
   p.cyl(0.026, 0.012, [outlet[0], top + 0.005, outlet[2]], 'y', C.black, { seg: 6 })
   p.cyl(0.017, 0.03, [outlet[0], top + 0.02, outlet[2]], 'y', C.black)
@@ -69,16 +75,17 @@ export default function WaterTank({ litres, spec }) {
   const tank = useMemo(() => spec ?? tankSpec(litres), [litres, spec])
   const parts = useMemo(() => build(tank), [tank])
   const label = useMemo(() => labelTexture(`${tank.litres} LTR`), [tank])
-  const y = tank.top - 0.075
+  const size = Math.max(1, tank.length / 0.45) // of the label
+  const y = tank.top - 0.075 * size
   return (
     <group name="waterTank">
       <Parts of={parts} />
       {[
-        { position: [tank.x - 0.07, y, tank.body / 2 + 0.001], rotation: [0, 0, 0] },
-        { position: [tank.x - 0.07, y, -tank.body / 2 - 0.001], rotation: [0, Math.PI, 0] },
+        { position: [tank.x - 0.07 * size * (spec ? 0 : 1), y, tank.body / 2 + 0.001], rotation: [0, 0, 0] },
+        { position: [tank.x - 0.07 * size * (spec ? 0 : 1), y, -tank.body / 2 - 0.001], rotation: [0, Math.PI, 0] },
       ].map((side, i) => (
         <mesh key={i} {...side}>
-          <planeGeometry args={[0.15, 0.0375]} />
+          <planeGeometry args={[0.15 * size, 0.0375 * size]} />
           <meshStandardMaterial map={label} transparent roughness={0.7} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
       ))}

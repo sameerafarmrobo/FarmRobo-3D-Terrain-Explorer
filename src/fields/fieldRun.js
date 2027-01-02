@@ -32,12 +32,12 @@ let armsFor = null // layout the spray arms were set for
 /** A fresh field: nothing worked, nothing detected. */
 export function prepareField() {
   const { terrain, robot } = simControls.get()
-  const { tool } = fieldSetup.get()
+  const { tool, tankLitres } = fieldSetup.get()
   const layout = fieldLayout(terrain)
   field = { layout, tool, robot, map: createFieldMap(layout, tool, isObstacle), known: new Map(), scanned: -1, drive: null, toolDown: false }
   if (tool) {
     const cropHeight = layout.crop ? topOf(layout.crop) : 0
-    const v = machine(robot, tool, { cropHeight })
+    const v = machine(robot, tool, { cropHeight, litres: tankLitres })
     if (tool === 'seeder') v.width = seederWidth()
     const half = workHalfWidth(tool, v.width, layout)
     // The arms are set for the field once; what the user changes stays until another field, crop or tool is chosen

@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import {
   armRotation, barEnd, barEndDirection, MODEL_URL, MOUNT, NOZZLES, nozzlePoint, PORTS, sprayerPose, stepSprayer,
 } from '../htpSprayer.js'
-import { FERRULE, pressureHose, suctionHoses } from '../sprayerHoses.js'
+import { FERRULE, onPump, pressureHose, suctionHoses } from '../sprayerHoses.js'
+import { takeApart } from '../pumpUnit.js'
 import { once, pieces, TOOL_COLORS as C } from '../buildGeometry.js'
 import Parts from '../Parts.jsx'
 import { toolMotion } from '../toolMotion.js'
@@ -29,10 +30,11 @@ const ferrule = once(() =>
     .build(),
 )
 
-const hoseClamps = once(() => {
+const pumpClamp = once(() => pieces().cyl(0.0155, 0.012, [0, 0, -0.02], 'z', C.steel, { finish: 'metal' }).build())
+const filterClamps = once(() => {
   const p = pieces()
-  for (const [[x, y, z], axis, d] of [[PORTS.pumpIn, 'z', -0.02], [PORTS.filterIn, 'x', 0.02], [PORTS.filterOut, 'x', -0.02]]) {
-    p.cyl(0.0155, 0.012, axis === 'x' ? [x + d, y, z] : [x, y, z + d], axis, C.steel, { finish: 'metal' })
+  for (const [[x, y, z], axis, d] of [[PORTS.filterIn, 'x', 0.02], [PORTS.filterOut, 'x', -0.02]]) {
+    p.cyl(0.0155, 0.012, [x + d, y, z], axis, C.steel, { finish: 'metal' })
   }
   return p.build()
 })
@@ -86,14 +88,18 @@ const water = once(() => new THREE.ShaderMaterial({
     }`,
 }))
 
-/** HTP Adjustable Sprayer from the CAD file, with hoses added. */
-export default function Sprayer({ litres, feed }) {
+/**
+ * HTP Adjustable Sprayer from the CAD file, with hoses added. `pump`: where the pump unit stands instead of on its
+ * bracket on the mast, which is then left out (see r5Carrier()); `feed`: route of the hose from the tank.
+ */
+export default function Sprayer({ litres, feed, pump }) {
   const { scene } = useGLTF(MODEL_URL, false, false)
   const hoses = useRef([])
   const fittings = useRef([])
   const sheets = useRef()
   const shown = useRef(false)
-  const suction = useMemo(() => suctionHoses(litres, feed).map((p) => hoseGeometry(p, SUCTION_RADIUS, 90)), [litres, feed])
+  const suction = useMemo(() => suctionHoses(litres, feed, pump).map((p) => hoseGeometry(p, SUCTION_RADIUS, 90)), [litres, feed, pump])
+  const moved = useRef()
 
   const nodes = useRef(null)
   useLayoutEffect(() => {
@@ -106,16 +112,40 @@ export default function Sprayer({ litres, feed }) {
     nodes.current = { lift, booms: [node('boomA'), node('boomB')], clamps: [node('clampA'), node('clampB')] }
   }, [scene])
 
+  // The CAD scene is shared: what is taken out of it is put back
+  const apart = !!pump
+  useLayoutEffect(() => {
+    if (!apart) return
+    const body = scene.getObjectByName('body_mesh')
+    const whole = body.geometry
+    const { frame, pump: unit } = takeApart(body)
+    body.geometry = frame
+    const mesh = new THREE.Mesh(unit, body.material)
+    mesh.name = 'pumpUnit'
+    mesh.castShadow = mesh.receiveShadow = true
+    for (let o = body; o && o !== scene; o = o.parent) {
+      o.updateMatrix()
+      mesh.matrix.premultiply(o.matrix)
+    }
+    mesh.matrixAutoUpdate = false
+    const group = moved.current
+    group.add(mesh)
+    return () => {
+      group.remove(mesh)
+      body.geometry = whole
+    }
+  }, [scene, apart])
+
   useEffect(() => () => suction.forEach((g) => g.dispose()), [suction])
   useEffect(() => {
     shown.current = false // redraw the hoses, their meshes are new
     const meshes = hoses.current
     return () => meshes.forEach((m) => m?.geometry.dispose())
-  }, [])
+  }, [pump])
 
   useFrame((_, delta) => {
-    const moved = stepSprayer(Math.min(delta, 0.05))
-    if (moved || !shown.current) {
+    const changed = stepSprayer(Math.min(delta, 0.05))
+    if (changed || !shown.current) {
       shown.current = true
       const { lift, booms, clamps } = nodes.current
       lift.position.y = lift.userData.restY + sprayerPose.height
@@ -123,7 +153,7 @@ export default function Sprayer({ litres, feed }) {
       SIDES.forEach((side, i) => {
         booms[i].rotation.x = armRotation(side)
         hoses.current[i].geometry.dispose()
-        hoses.current[i].geometry = hoseGeometry(pressureHose(side), PRESSURE_RADIUS, 110)
+        hoses.current[i].geometry = hoseGeometry(pressureHose(side, pump), PRESSURE_RADIUS, 110)
         fittings.current[i].position.set(...barEnd(side))
         fittings.current[i].quaternion.setFromUnitVectors(UP, new THREE.Vector3(...barEndDirection(side)))
       })
@@ -144,11 +174,13 @@ export default function Sprayer({ litres, feed }) {
       {suction.map((g, i) => (
         <mesh key={i} name={`suctionHose${i}`} geometry={g} material={clearHose()} castShadow />
       ))}
-      <Parts of={hoseClamps()} />
+      <group ref={moved} position={pump?.shift ?? [0, 0, 0]} />
+      <Parts of={filterClamps()} />
+      <Parts of={pumpClamp()} position={onPump(PORTS.pumpIn, pump)} />
       {SIDES.map((side, i) => (
         <group key={side}>
           <mesh name={`pressureHose${i}`} ref={(m) => { hoses.current[i] = m }} material={orangeHose()} castShadow receiveShadow />
-          <Parts of={ferrule()} position={PORTS.pumpOut[side]} rotation={[-Math.PI / 2, 0, 0]} />
+          <Parts of={ferrule()} position={onPump(PORTS.pumpOut[side], pump)} rotation={[-Math.PI / 2, 0, 0]} />
           <group ref={(g) => { fittings.current[i] = g }}><Parts of={ferrule()} /></group>
         </group>
       ))}

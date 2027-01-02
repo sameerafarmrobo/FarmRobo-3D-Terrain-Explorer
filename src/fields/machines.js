@@ -1,5 +1,6 @@
 import { SIM_ROBOTS } from '../robot/simRobot.js'
 import { HEIGHT } from '../tools/htpSprayer.js'
+import { r5Carrier, REAR_MOUNT } from '../tools/r5SprayerUnit.js'
 
 // Outline and working point of each robot with its tool, for planning and avoiding. Robot frame, metres:
 // x forward from the middle of the robot. Read from the models (those of the R5 are provisional).
@@ -27,7 +28,7 @@ const TOOLS = {
   trailer: { front: REAR, rear: REAR - 1.86, half: 0.64, workX: REAR, width: 1.27, overlap: 0 }, // the longer one, standing straight
   sprayer: { front: REAR, rear: REAR - 0.6, workX: REAR - 0.37, width: 1.6, overlap: 0.1 },
   r5Mower: { front: FRONT + 0.52, rear: FRONT, half: 0.475, workX: FRONT + 0.35, width: 0.61, overlap: 0.09 },
-  r5Sprayer: { front: FRONT + 0.62, rear: FRONT, workX: FRONT + 0.43, width: 1.6, overlap: 0.1 },
+  r5Sprayer: { front: REAR_MOUNT, rear: REAR_MOUNT - 0.47, workX: REAR_MOUNT - 0.42, width: 1.6, overlap: 0.1 },
 }
 const SPRAY_ARMS = { vertical: 0.5 } // half width of the HTP sprayer with the arms up
 /** Horizontal arms pass above crops up to this height, raised where needed. */
@@ -55,8 +56,12 @@ export const ROBOT_TOOLS = {
 export const workWidth = (tool) => TOOLS[tool].width ?? 3 * SEEDER_SPACING
 
 /** Half the width (m) that has to fit between the rows. */
-export function machineHalfWidth(robot, tool, { cropHeight = Infinity } = {}) {
-  const body = BODIES[robot].half
+export function machineHalfWidth(robot, tool, { cropHeight = Infinity, litres } = {}) {
+  let body = BODIES[robot].half
+  if (tool === 'r5Sprayer') {
+    const { half, floor } = r5Carrier(litres)
+    if (cropHeight > floor - 0.1) body = Math.max(body, half) // the carrier passes above low plants
+  }
   if (!tool) return body
   if (!isSprayer(tool)) return Math.max(body, TOOLS[tool].half)
   return cropHeight > LOW_CROP ? Math.max(body, SPRAY_ARMS.vertical) : body
@@ -68,5 +73,9 @@ export function machine(robot, tool, options) {
   const half = machineHalfWidth(robot, tool, options)
   const t = TOOLS[tool]
   const outlines = [body, { front: t.front, rear: t.rear, half }]
+  if (tool === 'r5Sprayer') {
+    const { rear, bed } = r5Carrier(options?.litres)
+    outlines.push({ front: bed.front + 0.02, rear, half })
+  }
   return { ...t, half, outlines, reach: Math.max(...outlines.flatMap((o) => [Math.hypot(o.front, o.half), Math.hypot(o.rear, o.half)])) }
 }

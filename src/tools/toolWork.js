@@ -70,8 +70,8 @@ const DRAG = 2 // 1/s
 /** Where the working nozzles are, across the tool (m). */
 const wetAt = []
 
-/** `place`: point of the sprayer -> tool frame. `turned`: -1 if the sprayer faces the other way. */
-const sprayerWork = (place, turned = 1) => ({
+/** `place`: point of the sprayer -> tool frame. */
+const sprayerWork = (place) => ({
   workX: place([NOZZLE.x, 0, 0])[0],
   halfWidth: 1.05,
   standing: true,
@@ -83,8 +83,7 @@ const sprayerWork = (place, turned = 1) => ({
     spraying.left = spraying.right = !crops
     for (const nozzle of NOZZLES) {
       const [x, y, z] = place(nozzlePoint(nozzle))
-      const [, dy, side] = sprayDirection(nozzle.side)
-      const dz = side * turned
+      const [, dy, dz] = sprayDirection(nozzle.side)
       let longest = Infinity // s a drop flies before the leaves catch it
       if (crops) {
         const way = reachesPlants(c.at, x, z, Math.sign(z), Math.abs(dz))
@@ -209,7 +208,7 @@ export const TOOL_WORK = {
   },
 
   sprayer: sprayerWork((p) => p.map((v, i) => v + MOUNT[i])),
-  r5Sprayer: sprayerWork(onR5, -1),
+  r5Sprayer: sprayerWork(onR5),
 
   mower: mowerWork({ workX: LOW_PIN[0] + ROLLER.x, cutX: LOW_PIN[0] + ROTOR_X + 0.09, outX: LOW_PIN[0] + ROLLER.x, halfWidth: CUT_HALF_WIDTH, height: CUT_HEIGHT, dustX: -0.88 }),
   r5Mower: mowerWork({ workX: 0.1, cutX: R5_ROTOR.x + 0.09, outX: 0.1, halfWidth: R5_CUT_WIDTH / 2, height: R5_CUT_HEIGHT, dustX: 0.05 }),

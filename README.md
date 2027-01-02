@@ -65,7 +65,7 @@ The bar at the top chooses the robot for the simulation, Robot View and the phon
 | Movable robot | `src/robot/R1Robot.jsx` | `src/robot/R5Robot.jsx` |
 | Dimensions for the simulation | `SIM_ROBOT` in `simRobot.js` | `SIM_R5` in `simRobot.js` |
 | Speeds and limits | `VEHICLE_CONFIG` | the same with `R5_CONFIG` on top (`vehicleConfig.js`) |
-| Tools | `ROBOT_TOOLS` in `machines.js`, described in `toolRegistry.js` | `r5Mower` and `r5Sprayer` only, on the front mount |
+| Tools | `ROBOT_TOOLS` in `machines.js`, described in `toolRegistry.js` | `r5Mower` on the front mount, `r5Sprayer` at the rear |
 | Technical overview | `#/robot` | `#/robot/r5` |
 
 - **R5 sources:** there is no CAD. Published figures are in `R5_PUBLISHED` and `r5Data.js`; everything in `R5` was read from
@@ -74,8 +74,11 @@ The bar at the top chooses the robot for the simulation, Robot View and the phon
   work is limited to the published 3.8 km/h. Its climbing ability is not published.
 - **R5 stubble mower:** its own front mower, drawn from photos (`r5MowerUnit.js`, `r5MowerParts.js`). It is not the R1V2's
   mower CAD. Published: 610 mm cutting width, 45 kg. The rest is estimated.
-- **R5 sprayer:** the HTP Adjustable CAD on the front mount, with a separate 30 l tank on the rear cover (`r5SprayerUnit.js`).
-  Provisional: no photo of this combination exists here, so its position, the adapter and the tank shape are placeholders.
+- **R5 sprayer:** the HTP Adjustable CAD behind the robot, with the water tank on a carrier on the hood (`r5SprayerUnit.js`,
+  `R5Carrier.jsx`). The tank stands next to the sprayer, the red pump unit in front of it on the smaller slotted section; it is the CAD part, moved there by `pumpUnit.js`.
+  The tank is 100 or 500 l, and tray, rails, supports, hoses and row spacing follow from it. The rear position is confirmed and the
+  carrier follows a photo. Placeholders: all carrier and tank sizes (`TRAYS`), sprayer height and frame, and what the R5 can carry. The
+  weight of the water does not change how the robot drives.
 
 ## Speed modes
 
