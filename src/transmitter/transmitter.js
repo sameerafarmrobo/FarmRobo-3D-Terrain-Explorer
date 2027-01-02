@@ -1,5 +1,4 @@
 import { createStore, driveManually, simControls } from '../sim/simStore.js'
-import { isField } from '../fields/fieldSetup.js'
 import { speedOf, SPEED_MODES } from '../sim/speedModes.js'
 
 // The Skydroid T12 transmitter of the R5 (Agri version) with the part of the FarmRobo app that belongs to it.
@@ -96,9 +95,9 @@ export function manualSpeed({ robot, speedMode }) {
 }
 
 /** One line on what the robot will do, or why it does not move. */
-export function transmitterMessage(t, { robot, speedMode, mode, running, terrain }) {
+export function transmitterMessage(t, { robot, speedMode, mode, running }) {
   if (t.locked) return 'Emergency stop is on'
-  if (mode === 'course' && running) return `${isField(terrain) ? 'Autonomous work' : 'Test path'} is driving. A takes over.`
+  if (mode === 'course' && running) return 'Autonomous work is driving. A takes over.'
   if (!t.armed) return 'Disarmed. Press A to arm.'
   if (!running) return 'Paused. Press Start.'
   const down = ['E', 'F'].filter((s) => t[s] === 'down')
@@ -109,7 +108,7 @@ export function transmitterMessage(t, { robot, speedMode, mode, running, terrain
   return `Armed. ${SPEED_MODES[speedMode]}, up to ${speedOf(robot, speedMode)} km/h`
 }
 
-// The test path drives by itself, and a robot put back at the start must not set off again: both disarm.
+// Autonomous work drives by itself, and a robot put back at the start must not set off again: both disarm.
 let { robot, resetCount } = simControls.get()
 simControls.subscribe(() => {
   const c = simControls.get()

@@ -6,22 +6,14 @@ import { createRng } from './noise.js'
 // close-up grain, pebbles, clods or grass blades depending on the style.
 
 const STYLES = {
-  // Stage 1/2 soil: mottling, grain and pebbles
-  rock: { base: 225, mottles: 900, mottleAlpha: 0.1, grain: 26000, grainMin: 110, grainRange: 140, grainAlpha: 0.35, pebbles: 260, blades: 0 },
-  // Fine, bright, even grains with very few pebbles
-  sand: { base: 236, mottles: 500, mottleAlpha: 0.06, grain: 42000, grainMin: 165, grainRange: 90, grainAlpha: 0.3, pebbles: 25, blades: 0 },
-  // Smooth wet clay: large soft blotches, little grain
-  mud: { base: 222, mottles: 1400, mottleAlpha: 0.13, grain: 9000, grainMin: 120, grainRange: 110, grainAlpha: 0.22, pebbles: 40, blades: 0 },
-  // Dense short blades
-  grass: { base: 214, mottles: 600, mottleAlpha: 0.08, grain: 8000, grainMin: 120, grainRange: 120, grainAlpha: 0.25, pebbles: 0, blades: 5200 },
-  // Fields: crumbly tilth, and soil with straw lying about
+  // Crumbly tilth, and soil with straw lying about
   seeding: { base: 214, mottles: 1500, mottleAlpha: 0.16, grain: 30000, grainMin: 95, grainRange: 150, grainAlpha: 0.32, pebbles: 60, blades: 0 },
   stubble: { base: 222, mottles: 700, mottleAlpha: 0.1, grain: 14000, grainMin: 110, grainRange: 140, grainAlpha: 0.3, pebbles: 40, blades: 1500 },
   crops: { base: 218, mottles: 1200, mottleAlpha: 0.14, grain: 26000, grainMin: 100, grainRange: 145, grainAlpha: 0.32, pebbles: 70, blades: 120 },
 }
 
-export function createSoilDetailTexture(style = 'rock', size = 512, seed = 11) {
-  const st = STYLES[style] ?? STYLES.rock
+export function createSoilDetailTexture(style, size = 512, seed = 11) {
+  const st = STYLES[style]
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')

@@ -2,11 +2,12 @@ import { createStore, simControls } from '../sim/simStore.js'
 import { sprayer } from '../tools/htpSprayer.js'
 import { planCurves, sideways, slope } from './avoid.js'
 import { createFieldMap, markWork, workHalfWidth } from './fieldMap.js'
-import { depthInside, fieldLayout, fieldSetup, isField, seederWidth } from './fieldSetup.js'
-import { isSprayer, machine, sprayArms } from './machines.js'
+import { depthInside, fieldLayout, fieldSetup, seederWidth, topOf } from './fieldSetup.js'
+import { isSprayer, machine, sprayArms, sprayHeight } from './machines.js'
 import { lanes, planPasses } from './planner.js'
 import { EDGE, findRoute } from './route.js'
 import { isObstacle, scan } from './sensor.js'
+import { spraying } from './sprayTarget.js'
 
 // The work on the current field: its map, the obstacles found so far, and the autonomous driver. The driver
 // covers the polygon pass by pass and knows only the obstacles the sensor has seen.
@@ -14,7 +15,7 @@ import { isObstacle, scan } from './sensor.js'
 /** For the panel. */
 export const fieldStatus = createStore({ message: '', finished: false, pass: 0, passes: 0, found: [], trampled: 0 })
 
-/** The current field, or null on the test terrains. Mutable. */
+/** The current field, null until the simulation has started. Mutable. */
 export let field = null
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -26,28 +27,31 @@ const say = (patch) => {
   if (Object.keys(patch).some((k) => patch[k] !== now[k])) fieldStatus.set(patch)
 }
 
+let armsFor = null // layout the spray arms were set for
+
 /** A fresh field: nothing worked, nothing detected. */
 export function prepareField() {
   const { terrain, robot } = simControls.get()
-  field = null
-  if (isField(terrain)) {
-    const { tool } = fieldSetup.get()
-    const layout = fieldLayout(terrain)
-    field = { layout, tool, robot, map: createFieldMap(layout, tool, isObstacle), known: new Map(), scanned: -1, drive: null, toolDown: false }
-    if (tool) {
-      const cropHeight = layout.crop?.height ?? 0
-      const v = machine(robot, tool, { cropHeight })
-      if (tool === 'seeder') v.width = seederWidth()
-      const half = workHalfWidth(tool, v.width, layout)
-      if (isSprayer(tool) && layout.crop) sprayer.set({ arms: sprayArms(cropHeight) === 'vertical' ? 90 : 0 })
-      Object.assign(field, { vehicle: v, halfWidth: half, lanes: lanes(layout, tool, v.width, v.overlap) })
+  const { tool } = fieldSetup.get()
+  const layout = fieldLayout(terrain)
+  field = { layout, tool, robot, map: createFieldMap(layout, tool, isObstacle), known: new Map(), scanned: -1, drive: null, toolDown: false }
+  if (tool) {
+    const cropHeight = layout.crop ? topOf(layout.crop) : 0
+    const v = machine(robot, tool, { cropHeight })
+    if (tool === 'seeder') v.width = seederWidth()
+    const half = workHalfWidth(tool, v.width, layout)
+    // The arms are set for the field once; what the user changes stays until another field, crop or tool is chosen
+    if (isSprayer(tool) && armsFor !== layout.key) {
+      armsFor = layout.key
+      sprayer.set({ arms: sprayArms(cropHeight) === 'vertical' ? 90 : 0, height: sprayHeight(tool, cropHeight) })
     }
+    Object.assign(field, { vehicle: v, halfWidth: half, lanes: lanes(layout, tool, v.width, v.overlap) })
   }
   fieldStatus.set({ message: '', finished: false, pass: 0, passes: 0, found: [], trampled: 0 })
 }
 
 /** Called with the position of the tool while it works. */
-export const workGround = (from, to) => field?.tool && markWork(field.map, field.tool, from, to, field.halfWidth, fieldSetup.get().seederUnits)
+export const workGround = (from, to) => field?.tool && markWork(field.map, field.tool, from, to, field.halfWidth, fieldSetup.get().seederUnits, isSprayer(field.tool) ? spraying : undefined)
 
 export const share = () => (field?.map.total ? field.map.done / field.map.total : 0)
 
@@ -133,6 +137,13 @@ function curvesFor(d) {
 function routeToPass(state) {
   const d = field.drive
   const pass = d.passes[d.index]
+  // Already in front of the row and facing along it
+  const ahead = (state.x - d.x0) * pass.dir
+  if (ahead > -0.12 && ahead < 0.5 && Math.abs(state.z - pass.z) < 0.05 && Math.abs(wrap(state.yaw - heading(pass.dir))) < 0.1) {
+    d.route = []
+    d.phase = 'move'
+    return
+  }
   const goal = { x: d.x0, z: pass.z - sideways(0, d.curves) * pass.dir }
   // Room for the tool to swing round, where there is that much
   const { half, reach } = field.vehicle

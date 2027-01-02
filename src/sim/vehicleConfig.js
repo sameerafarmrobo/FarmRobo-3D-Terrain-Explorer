@@ -16,7 +16,7 @@ export const STEERING_MODES = {
 export const VEHICLE_CONFIG = {
   // ---- Drivetrain / steering (unconfirmed) -------------------------------
   steeringMode: 'skid', // 'skid' | 'ackermann'
-  maxSpeed: 0.8, // m/s forward on the test path; manual driving uses speedModes.js
+  maxSpeed: 0.8, // m/s forward in autonomous work; manual driving uses speedModes.js
   maxReverseSpeed: 0.4, // m/s
   acceleration: 0.5, // m/s² when speeding up
   braking: 1.2, // m/s² when slowing down / stopping
@@ -48,7 +48,7 @@ export const VEHICLE_CONFIG = {
 /** What differs for the R5. */
 const R5_CONFIG = {
   steeringMode: 'skid', // published; tracks cannot steer any other way
-  maxSpeed: 3.8 / 3.6, // m/s on the test path, the published rated speed
+  maxSpeed: 3.8 / 3.6, // m/s in autonomous work, the published rated speed
   // No suspension is visible in the photos: only the give of rubber and soil (placeholder)
   suspensionBump: 0.015,
   suspensionDroop: 0.015,

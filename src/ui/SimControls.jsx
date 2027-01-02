@@ -1,9 +1,8 @@
-import { pauseSim, resetSim, setTerrain, simControls, simTelemetry, startSim, useStore } from '../sim/simStore.js'
+import { pauseSim, resetSim, simControls, simTelemetry, startSim, useStore } from '../sim/simStore.js'
 import { STEERING_MODES } from '../sim/vehicleConfig.js'
 import { SIM_ROBOTS } from '../robot/simRobot.js'
-import { TERRAIN_IDS, TERRAINS } from '../sim/terrainTypes.js'
 import { canWork, selectField } from '../fields/fieldControls.js'
-import { FIELD_IDS, FIELDS, isField } from '../fields/fieldSetup.js'
+import { FIELD_IDS, FIELDS } from '../fields/fieldSetup.js'
 import { pressVirtualKey } from '../sim/keyboardInput.js'
 import { SPEED_MODES, speedOf } from '../sim/speedModes.js'
 import { isCruising, setSpeedMode, transmitter, usesTransmitter } from '../transmitter/transmitter.js'
@@ -31,40 +30,24 @@ function TouchDrivePad() {
   )
 }
 
-/** Terrain type, Start / Pause / Reset, drive mode, steering type, camera follow and view reset. */
+/** Field, Start / Pause / Reset, drive mode, steering type, camera follow and view reset. */
 export default function SimControls({ onResetView }) {
   const { running, mode, steeringMode, follow, terrain, robot, speedMode } = useStore(simControls)
   const cruising = isCruising(useStore(transmitter))
   const { tracked } = SIM_ROBOTS[robot]
   const { finished } = useStore(simTelemetry)
-  const onField = isField(terrain)
-  const skidOnly = tracked || (onField && mode === 'course')
+  const skidOnly = tracked || mode === 'course'
 
   const start = () => {
-    // Restart the test path automatically if it has already been completed.
+    // Begin anew if the field has already been completed.
     if (mode === 'course' && finished) resetSim()
     startSim()
   }
 
   return (
     <footer className="hud-panel hud-controls">
-      <div className="ctl-row terrain-row" role="radiogroup" aria-label="Terrain or field">
-        <span className="ctl-label">Terrain</span>
-        {TERRAIN_IDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={terrain === id}
-            title={TERRAINS[id].description}
-            className={`terrain-btn terrain-${id} ${terrain === id ? 'active' : ''}`}
-            onClick={() => setTerrain(id)}
-          >
-            <span className="swatch" aria-hidden="true" />
-            {TERRAINS[id].label}
-          </button>
-        ))}
-        <span className="ctl-label field-label">Fields</span>
+      <div className="ctl-row terrain-row" role="radiogroup" aria-label="Field">
+        <span className="ctl-label">Fields</span>
         {FIELD_IDS.map((id) => {
           const possible = canWork(id, robot)
           return (
@@ -102,7 +85,7 @@ export default function SimControls({ onResetView }) {
 
       <div className="ctl-group segmented" role="radiogroup" aria-label="Drive mode">
         <button type="button" role="radio" aria-checked={mode === 'course'} className={mode === 'course' ? 'active' : ''} onClick={() => simControls.set({ mode: 'course' })}>
-          {onField ? 'Autonomous' : 'Test path'}
+          Autonomous
         </button>
         <button type="button" role="radio" aria-checked={mode === 'manual'} className={mode === 'manual' ? 'active' : ''} onClick={() => simControls.set({ mode: 'manual' })}>
           Manual
@@ -153,7 +136,7 @@ export default function SimControls({ onResetView }) {
             {usesTransmitter(robot) && <span><kbd>Q</kbd> Arm · <kbd>T</kbd> Tool · <kbd>R</kbd><kbd>F</kbd> Tool up · down · <kbd>L</kbd> Lights · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Speed · <kbd>X</kbd> E-stop</span>}
           </>
         ) : (
-          <span>{onField ? 'Autopilot works the field' : 'Autopilot drives the test path'} · press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to take over</span>
+          <span>Autopilot works the field · press <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to take over</span>
         )}
         <span className="hint-camera"><kbd>Drag</kbd> Rotate · <kbd>Right drag</kbd> Pan · <kbd>Scroll</kbd> Zoom</span>
       </div>

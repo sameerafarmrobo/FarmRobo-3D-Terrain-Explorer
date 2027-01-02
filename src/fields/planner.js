@@ -13,8 +13,9 @@ export function lanes(layout, tool, width, overlap) {
   const { rows, crop, box } = layout
   if (crop) {
     const between = rows.slice(1).map((r, i) => (r + rows[i]) / 2)
-    // The outer rows are sprayed from both sides too
-    return isSprayer(tool) ? [rows[0] - crop.spacing / 2, ...between, rows.at(-1) + crop.spacing / 2] : between
+    // Horizontal arms cover the whole row on either side, so every other gap is enough. Never outside the outer rows:
+    // there one arm would spray bare soil.
+    return isSprayer(tool) && crop.arms === 'horizontal' ? between.filter((_, i) => i % 2 === 0) : between
   }
   const size = box.maxZ - box.minZ
   if (tool === 'seeder') {

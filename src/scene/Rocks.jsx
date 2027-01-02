@@ -1,16 +1,15 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { simControls, useStore } from '../sim/simStore.js'
 import { getRockGeometries, getRockLayout, ROCK_COLORS } from './rocks/rockField.js'
 
 /**
  * Renders every rock from the shared rock field. The same geometry and
  * placement are used by the physics, so what you see is what wheels hit.
- * Each terrain type has its own rock layout; the test path is cleared while a tool is fitted.
+ * The fields are clear unless `obstacles` is switched on in fields/fieldSetup.js.
  */
-export default function Rocks({ terrain = 'rock' }) {
+export default function Rocks({ terrain }) {
   const geometries = getRockGeometries() // shared singletons: not disposed here
-  const rocks = getRockLayout(terrain, useStore(simControls).pathCleared)
+  const rocks = getRockLayout(terrain)
   const materials = useMemo(
     () =>
       ROCK_COLORS.map(

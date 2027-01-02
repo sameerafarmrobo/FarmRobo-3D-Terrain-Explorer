@@ -1,10 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import Robot from '../robot/Robot.jsx'
 import { bodyOrigin, createVehicleState, haltVehicle, stepVehicle } from './vehicleModel.js'
 import { vehicleConfig } from './vehicleConfig.js'
-import { COURSE } from './obstacleCourse.js'
-import { courseAutopilot } from './autopilot.js'
 import { attachKeyboard, readKeyboard } from './keyboardInput.js'
 import { closeRemote, rc, readRemote, updateRemote } from '../rc/rcLink.js'
 import { driveManually, livePose, simControls, simTelemetry, useStore } from './simStore.js'
@@ -16,8 +14,8 @@ import { inspect } from '../inspect/inspectStore.js'
 import { sampleGround, setActiveTerrain } from './surface.js'
 import { TERRAINS } from './terrainTypes.js'
 import ToolMount from '../tools/ToolMount.jsx'
-import { field, fieldAutopilot, fieldStatus, prepareField, releaseField, sense, share } from '../fields/fieldRun.js'
-import { fieldLayout, isField } from '../fields/fieldSetup.js'
+import { fieldAutopilot, fieldStatus, prepareField, releaseField, sense, share } from '../fields/fieldRun.js'
+import { fieldLayout } from '../fields/fieldSetup.js'
 import { safeInput } from '../fields/safetyStop.js'
 import { addTrackMark, clearTrackMarks, TRACK_SPACING } from './trackMarks.js'
 
@@ -38,13 +36,12 @@ function applyToRobot(robot, s, dimensions) {
 }
 
 const STOP = { throttle: 0, steer: 0 }
-const startOf = (terrain) => (isField(terrain) ? fieldLayout(terrain).start : COURSE.start)
+const startOf = (terrain) => fieldLayout(terrain).start
 
-/** Emergency stop first, then the autopilot of the test path or the field, or the driver: keyboard before transmitter panel before phone. */
+/** Emergency stop first, then the autonomous driver of the field, or the person driving: keyboard before transmitter panel before phone. */
 function driverInput(state, { mode, robot }, cfg) {
   if (rc.get().estop) return STOP
-  if (mode === 'course') return field ? fieldAutopilot(state, cfg) : courseAutopilot(state)
-  if (!field) return handInput(robot)
+  if (mode === 'course') return fieldAutopilot(state, cfg)
   releaseField()
   sense(state)
   const { input, stoppedBy } = safeInput(handInput(robot), state, cfg)
@@ -60,7 +57,7 @@ function handInput(robot) {
 }
 
 function publishTelemetry(s, mode, cfg) {
-  const finished = mode === 'course' && (field ? fieldStatus.get().finished : s.x >= COURSE.finishX)
+  const finished = mode === 'course' && fieldStatus.get().finished
   simTelemetry.set({
     status: finished && s.status === 'stopped' ? 'finished' : s.status,
     blockedBy: s.blockedBy,
@@ -72,7 +69,7 @@ function publishTelemetry(s, mode, cfg) {
     pitchDeg: s.body.pitch * RAD2DEG,
     rollDeg: s.body.roll * RAD2DEG,
     distance: s.distance,
-    progress: field ? share() : Math.min(1, Math.max(0, (s.x - COURSE.start.x) / (COURSE.finishX - COURSE.start.x))),
+    progress: share(),
     finished,
     tracked: !!cfg.robot.tracked,
     suspensionBump: cfg.suspensionBump,
@@ -88,7 +85,7 @@ function publishTelemetry(s, mode, cfg) {
   })
 }
 
-/** Drops a tyre imprint under each wheel every TRACK_SPACING metres on soft ground. */
+/** Drops a tyre imprint under each wheel every TRACK_SPACING metres on the soil. */
 function layTracks(sim) {
   const s = sim.state
   if (!TERRAINS[s.terrainId]?.trackMarks) return
@@ -114,7 +111,7 @@ function layTracks(sim) {
 
 /**
  * Runs the FarmRobo simulation at a fixed rate inside the render loop and
- * drives the robot model. Input comes from the test-path autopilot, the keyboard or a phone.
+ * drives the robot model. Input comes from the autonomous driver, the keyboard or a phone.
  */
 export default function RobotController() {
   const { robot } = useStore(simControls)
@@ -123,6 +120,7 @@ export default function RobotController() {
 
 function Vehicle() {
   const robotRef = useRef()
+  const [start] = useState(() => startOf(simControls.get().terrain)) // the simulation moves it from there
   const { robot, resetCount } = useStore(simControls)
   // Simulation state lives in a mutable ref container (not React state): it changes every frame.
   const simRef = useRef(null)
@@ -182,7 +180,7 @@ function Vehicle() {
     const dt = 1 / sim.cfg.physicsHz
     sim.cfg.maxSpeed = controls.mode === 'manual' ? manualSpeed(controls) / KMH : sim.pathSpeed
     // Autonomous field work turns on the spot between the passes
-    sim.cfg.steeringMode = sim.cfg.robot.tracked || (field && controls.mode === 'course') ? 'skid' : controls.steeringMode
+    sim.cfg.steeringMode = sim.cfg.robot.tracked || controls.mode === 'course' ? 'skid' : controls.steeringMode
     if (updateRemote(delta)) haltVehicle(s)
 
     if (controls.running) {
@@ -192,8 +190,8 @@ function Vehicle() {
         layTracks(sim)
         sim.acc -= dt
       }
-      // Test path or field complete: stop the simulation once the robot has come to rest.
-      if (controls.mode === 'course' && (field ? fieldStatus.get().finished : s.x >= COURSE.finishX) && s.status === 'stopped') {
+      // Field complete: stop the simulation once the robot has come to rest.
+      if (controls.mode === 'course' && fieldStatus.get().finished && s.status === 'stopped') {
         simControls.set({ running: false })
       }
     }
@@ -208,7 +206,7 @@ function Vehicle() {
   }, -3) // before the follow camera (-2) and OrbitControls (-1)
 
   return (
-    <Robot id={robot} ref={robotRef} {...COURSE.start}>
+    <Robot id={robot} ref={robotRef} {...start}>
       <ToolMount />
       {usesTransmitter(robot) && <RobotLights />}
     </Robot>

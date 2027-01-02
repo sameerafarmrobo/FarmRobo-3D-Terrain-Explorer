@@ -3,7 +3,7 @@ import { getTerrainHeight, TERRAIN_SEGMENTS, TERRAIN_SIZE } from '../scene/terra
 import { depthInside, fieldLayout } from './fieldSetup.js'
 
 // Shape of the ground of the fields: level farm land with a bund round the field, and a fine relief that fits its
-// use. As for the test terrains, picture and physics read the same grids.
+// use. Picture and physics read the same grids.
 
 const GRID_N = TERRAIN_SEGMENTS + 1
 const CELL = TERRAIN_SIZE / TERRAIN_SEGMENTS

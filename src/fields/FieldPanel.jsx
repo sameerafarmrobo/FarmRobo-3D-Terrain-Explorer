@@ -9,9 +9,11 @@ import { CROPS, STAGES } from './crops.js'
 import { changeField } from './fieldControls.js'
 import { CELL, DONE, OBSTACLE, TODO } from './fieldMap.js'
 import { field, fieldStatus } from './fieldRun.js'
-import { fieldLayout, FIELDS, fieldSetup, MAX_ROW_SPACING, minRowSpacing, rowSpacing, SHAPES, SIZES } from './fieldSetup.js'
+import { fieldLayout, FIELDS, fieldSetup, maxRowSpacing, minRowSpacing, rowSpacing, SHAPES, SIZES, CROP_EXTRA, topOf } from './fieldSetup.js'
 import { isSprayer, SEEDER_SPACING, sprayArms } from './machines.js'
 
+/** What has happened to the area, by tool. */
+const DID = { seeder: 'seeded', rotavator: 'tilled', cultivator: 'cultivated', mower: 'mown', r5Mower: 'mown', sprayer: 'sprayed', r5Sprayer: 'sprayed', trailer: 'driven over' }
 const COLORS = { [TODO]: [201, 170, 96], [DONE]: [63, 191, 102], [OBSTACLE]: [120, 112, 100] }
 
 // ---- Map -------------------------------------------------------------------------------
@@ -118,7 +120,7 @@ function CropOptions({ setup, robot }) {
       <Choice label="Growth" value={setup.stage} options={Object.entries(STAGES)} onChange={(stage) => changeField({ stage })} />
       <label>
         <span>Row spacing</span>
-        <input type="range" min={least} max={MAX_ROW_SPACING} step={0.05} value={drag ?? now} onChange={(e) => setDrag(+e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={() => setDrag(null)} />
+        <input type="range" min={least} max={maxRowSpacing(setup, robot)} step={0.05} value={drag ?? now} onChange={(e) => setDrag(+e.target.value)} onPointerUp={commit} onKeyUp={commit} onBlur={() => setDrag(null)} />
         <output>{(drag ?? now).toFixed(2)} m</output>
       </label>
       <p>At least {least.toFixed(2)} m here: robot, tool and crop, with room on both sides.</p>
@@ -131,9 +133,9 @@ const UNITS = [['2', '2 (middle one off)'], ['3', '3 (as in the CAD)'], ['4', '4
 function Options({ terrain, setup, robot }) {
   return (
     <div className="field-options">
-      <Choice label="Size" value={setup.size} options={Object.entries(SIZES).map(([id, [label, l, w]]) => [id, `${label} ${l} × ${w} m`])} onChange={(size) => changeField({ size })} />
+      <Choice label="Size" value={setup.size} options={Object.entries(SIZES).map(([id, [label, l, w]]) => [id, `${label} ${l} × ${terrain === 'crops' ? w + CROP_EXTRA : w} m`])} onChange={(size) => changeField({ size })} />
       <Choice label="Shape" value={setup.shape} options={Object.entries(SHAPES)} onChange={(shape) => changeField({ shape })} />
-      {terrain === 'seeding' && (
+      {setup.tool === 'seeder' && (
         <>
           <Choice label="Seeder units" value={String(setup.seederUnits)} options={UNITS} onChange={(n) => changeField({ seederUnits: +n })} />
           <p>Row spacing {Math.round(SEEDER_SPACING * (setup.seederUnits === 2 ? 2 : 1) * 1000)} mm, fixed by the CAD frame.</p>
@@ -156,7 +158,7 @@ export default function FieldPanel() {
   const status = useStore(fieldStatus)
   const t = useStore(simTelemetry) // about ten times a second: brings the numbers up to date
   const [open, setOpen] = useState(null) // 'data' | 'field'
-  const { title, action } = FIELDS[terrain]
+  const action = DID[setup.tool] ?? 'worked'
   const map = field?.layout.id === terrain ? field.map : null
   const area = (n) => `${(n * CELL * CELL).toFixed(1)} m²`
   const percent = map?.total ? (map.done / map.total) * 100 : 0
@@ -186,7 +188,7 @@ export default function FieldPanel() {
       {open === 'data' && <div className="field-body"><TelemetryDetails /></div>}
       {open === 'field' && (
         <div className="field-body">
-          <h2>{title}</h2>
+          <h2>{FIELDS[terrain].label}{setup.tool && ` · ${TOOLS[setup.tool].label}`}</h2>
           <dl>
             <div><dt>Area {action}</dt><dd>{area(map?.done ?? 0)}</dd></div>
             <div><dt>Remaining</dt><dd>{area(map ? map.total - map.done : 0)}</dd></div>
@@ -196,8 +198,8 @@ export default function FieldPanel() {
           </dl>
           <MiniMap />
           <Options terrain={terrain} setup={setup} robot={robot} />
-          {crop && isSprayer(setup.tool) && <p className="field-note">Arms {sprayArms(crop.height)} for this crop height.</p>}
-          <p className="field-note">Tool: {setup.tool ? TOOLS[setup.tool].label : 'none'}. Soil, crop sizes and clearances are placeholders, not FarmRobo specifications.</p>
+          {crop && isSprayer(setup.tool) && <p className="field-note">Arms {sprayArms(topOf(crop))} for this crop height.</p>}
+          <p className="field-note">Tool: {TOOLS[setup.tool]?.label ?? 'none'}. Soil, crop sizes and clearances are placeholders, not FarmRobo specifications.</p>
         </div>
       )}
     </section>

@@ -11,9 +11,6 @@ import { shrubGeometry } from './plantShapes.js'
 const POST = new THREE.CylinderGeometry(0.035, 0.045, 1, 7).translate(0, 0.5, 0)
 const WOOD = new THREE.MeshStandardMaterial({ color: '#8a6f4b', roughness: 0.95 })
 const WIRE = new THREE.LineBasicMaterial({ color: '#8d9496' })
-const POLE = new THREE.CylinderGeometry(0.014, 0.014, 1, 6).translate(0, 0.5, 0)
-const WHITE = new THREE.MeshStandardMaterial({ color: '#eeeeea', roughness: 0.5 })
-const FLAG = new THREE.MeshStandardMaterial({ color: '#ff8a1f', roughness: 0.6, side: THREE.DoubleSide })
 const LEAVES = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })
 const FOUND = new THREE.MeshBasicMaterial({ color: '#ff8a1f', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
 
@@ -47,18 +44,6 @@ function Fence({ layout }) {
   )
 }
 
-/** Marks the corners of the ground that is worked. */
-function CornerFlags({ layout }) {
-  return layout.work.map(([x, z], i) => (
-    <group key={i} position={[x, fieldHeight(layout.id, x, z), z]}>
-      <mesh geometry={POLE} material={WHITE} />
-      <mesh material={FLAG} position={[0.13, 0.9, 0]}>
-        <planeGeometry args={[0.24, 0.16]} />
-      </mesh>
-    </group>
-  ))
-}
-
 /** Ring on the ground round every obstacle the sensor has seen. */
 function Found({ layout }) {
   const { found } = useStore(fieldStatus)
@@ -78,7 +63,6 @@ export default function FieldScenery({ layout }) {
   return (
     <group name="fieldScenery">
       <Fence layout={layout} />
-      <CornerFlags layout={layout} />
       {layout.obstacles.filter((o) => o.kind === 'shrub').map((o) => (
         <mesh key={o.id} geometry={shrub} material={LEAVES} position={[o.x, fieldHeight(layout.id, o.x, o.z) - 0.02, o.z]} scale={[o.r, o.height, o.r]} castShadow receiveShadow />
       ))}

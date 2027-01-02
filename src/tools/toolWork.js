@@ -5,11 +5,10 @@ import { axleX, SEED_ROWS, SEEDER_MOUNT, seederPose } from './seederUnit.js'
 import { cultivatorNow } from './cultivatorUnit.js'
 import { LOW_PIN } from './hitch.js'
 import { CUT_HALF_WIDTH, CUT_HEIGHT, ROLLER, ROTOR_X } from './mowerUnit.js'
-import { coverStrip } from './mowing.js'
 import { R5_CUT_HEIGHT, R5_CUT_WIDTH, ROTOR as R5_ROTOR } from './r5MowerUnit.js'
 import { onR5 } from './r5SprayerUnit.js'
-import { fieldSetup, isField } from '../fields/fieldSetup.js'
-import { simControls } from '../sim/simStore.js'
+import { fieldSetup } from '../fields/fieldSetup.js'
+import { inCrops, reachesPlants, spraying } from '../fields/sprayTarget.js'
 import { MOUNT, NOZZLE, NOZZLES, nozzlePoint, sprayDirection, sprayerPose } from './htpSprayer.js'
 
 // What each tool does to the field. Illustrative effects, not a soil or spray simulation.
@@ -24,8 +23,8 @@ import { MOUNT, NOZZLE, NOZZLES, nozzlePoint, sprayDirection, sprayerPose } from
 // c = { at(x, y, z): tool frame -> world, dirX, dirZ: travel direction, speed, dt, soil }
 
 const color = (hex) => new THREE.Color(hex)
-const FRESH_SOIL = { rock: color('#4d3423'), sand: color('#a07b50'), mud: color('#2f2016'), grass: color('#49311f'), seeding: color('#4a3122'), stubble: color('#4d3725'), crops: color('#432c1d') }
-const DUST = { rock: color('#a98d6c'), sand: color('#d9c197'), mud: color('#5b4633'), grass: color('#8d7758'), seeding: color('#a08061'), stubble: color('#b09c6c'), crops: color('#8d7053') }
+const FRESH_SOIL = { seeding: color('#4a3122'), stubble: color('#4d3725'), crops: color('#432c1d') }
+const DUST = { seeding: color('#a08061'), stubble: color('#b09c6c'), crops: color('#8d7053') }
 const WET = Object.fromEntries(Object.entries(FRESH_SOIL).map(([id, c]) => [id, c.clone().multiplyScalar(0.45)]))
 const MULCH = color('#a39a55')
 const WATER = color('#eaf5fb')
@@ -56,15 +55,20 @@ function dust(c, x, halfWidth, alpha) {
   const p = c.at(x, rnd(0.02, 0.1), rnd(-halfWidth, halfWidth))
   puff({ x: p.x, y: p.y, z: p.z, color: DUST[c.terrain], vx: rnd(-0.2, 0.2), vy: rnd(0.1, 0.4), vz: rnd(-0.2, 0.2), from: 0.08, to: rnd(0.35, 0.6), life: rnd(0.8, 1.6), alpha })
 }
-const dustiness = { rock: 0.16, sand: 0.22, mud: 0, grass: 0.09, seeding: 0.12, stubble: 0.12, crops: 0.07 }
+const dustiness = { seeding: 0.12, stubble: 0.12, crops: 0.07 }
 
 const nearest = (z, list) => Math.min(...list.map((v) => Math.abs(z - v)))
 
-/** On the field for seeding the middle row can be left out. */
+/** The middle row can be left out. */
 const seedRows = () => (twoUnits() ? [SEED_ROWS[0], SEED_ROWS[2]] : SEED_ROWS)
-export const twoUnits = () => isField(simControls.get().terrain) && fieldSetup.get().seederUnits === 2
+export const twoUnits = () => fieldSetup.get().seederUnits === 2
 
 let freshHole = false // seeder: a beak went in since the last row of soil was laid
+
+const SPEED = 4.2 // m/s of the drops at the nozzle
+const DRAG = 2 // 1/s
+/** Where the working nozzles are, across the tool (m). */
+const wetAt = []
 
 /** `place`: point of the sprayer -> tool frame. `turned`: -1 if the sprayer faces the other way. */
 const sprayerWork = (place, turned = 1) => ({
@@ -72,12 +76,25 @@ const sprayerWork = (place, turned = 1) => ({
   halfWidth: 1.05,
   standing: true,
   // Horizontal arms wet the ground below them; vertical arms spray sideways and leave little
-  soil: { kind: 'wet', profile: (z, u) => [0, rnd(0.85, 1.15), 0.32 * edge(u, 0.25) * (0.2 + 0.8 * Math.cos((sprayerPose.arms * Math.PI) / 180))] },
+  soil: { kind: 'wet', profile: (z, u) => [0, rnd(0.85, 1.15), (inCrops() && !wetAt.some((w) => Math.abs(w - z) < 0.2) ? 0 : 0.32) * edge(u, 0.25) * (0.2 + 0.8 * Math.cos((sprayerPose.arms * Math.PI) / 180))] },
   everyFrame: (c) => {
+    const crops = inCrops()
+    wetAt.length = 0
+    spraying.left = spraying.right = !crops
     for (const nozzle of NOZZLES) {
       const [x, y, z] = place(nozzlePoint(nozzle))
       const [, dy, side] = sprayDirection(nozzle.side)
       const dz = side * turned
+      let longest = Infinity // s a drop flies before the leaves catch it
+      if (crops) {
+        const way = reachesPlants(c.at, x, z, Math.sign(z), Math.abs(dz))
+        if (way === null) continue
+        // Distance flown with DRAG slowing the drop down, solved for the time
+        const left = 1 - (DRAG * way) / (SPEED * Math.abs(dz))
+        if (left > 0) longest = -Math.log(left) / DRAG
+        wetAt.push(z)
+        spraying[z > 0 ? 'right' : 'left'] = true
+      }
       // Tool frame -> world: `out` is towards the robot's right
       const jet = (speed, spread) => {
         const s = speed * rnd(0.85, 1.1)
@@ -87,10 +104,10 @@ const sprayerWork = (place, turned = 1) => ({
         return { vx: -c.dirZ * out + c.dirX * along, vy: dy * s + dz * wide, vz: c.dirX * out + c.dirZ * along }
       }
       times(120 * c.dt, () => {
-        const v = jet(4.2, 0.4)
+        const v = jet(SPEED, crops ? 0.24 : 0.4) // a narrower fan, for a row of plants
         const early = Math.random() * c.dt // spread over the frame, not in one burst
         const p = c.at(x, y, z)
-        puff({ x: p.x + v.vx * early, y: p.y + v.vy * early, z: p.z + v.vz * early, color: WATER, ...v, from: 0.01, to: 0.05, life: rnd(0.35, 0.6), alpha: 0.5, drag: 2, fall: 3 })
+        puff({ x: p.x + v.vx * early, y: p.y + v.vy * early, z: p.z + v.vz * early, color: WATER, ...v, from: 0.01, to: 0.05, life: Math.min(longest, rnd(0.35, 0.6)), alpha: 0.5, drag: DRAG, fall: 3 })
       })
       times(6 * c.dt, () => {
         const d = rnd(0.5, 0.9)
@@ -122,10 +139,6 @@ const mowerWork = ({ workX, cutX, outX, halfWidth, height, dustX }) => ({
         })
       })
     }
-  },
-  everyRow: (c) => {
-    const p = c.at(cutX, 0, 0)
-    coverStrip(p.x, p.z, c.dirX, c.dirZ, halfWidth, 0.06)
   },
   everyFrame: (c) => times(12 * c.dt, () => dust(c, dustX, halfWidth, dustiness[c.terrain] * 0.7)),
 })

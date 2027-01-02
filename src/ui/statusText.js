@@ -1,5 +1,3 @@
-import { isField } from '../fields/fieldSetup.js'
-
 const WHEEL_NAMES = { frontLeft: 'front-left', frontRight: 'front-right', rearLeft: 'rear-left', rearRight: 'rear-right' }
 
 /** What the robot is doing, in words. t: simTelemetry */
@@ -21,7 +19,7 @@ export function statusText(t) {
       return 'Blocked · tilt limit reached'
     }
     case 'finished':
-      return isField(t.terrain) ? 'Field complete' : 'Test path complete'
+      return 'Field complete'
     case 'stopped':
       return 'Stopped'
     default:

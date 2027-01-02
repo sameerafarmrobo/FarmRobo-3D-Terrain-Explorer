@@ -1,17 +1,13 @@
 import './Hud.css'
-import TelemetryPanel from './TelemetryPanel.jsx'
 import SimControls from './SimControls.jsx'
 import ToolLibrary from '../tools/ToolLibrary.jsx'
 import TransmitterPanel from '../transmitter/TransmitterPanel.jsx'
 import FieldPanel from '../fields/FieldPanel.jsx'
-import { isField } from '../fields/fieldSetup.js'
-import { simControls, useStore } from '../sim/simStore.js'
 import { useShortcuts } from '../transmitter/shortcuts.js'
 
 /** Overlay on top of the 3D view: branding, live telemetry and simulation controls. */
 export default function Hud({ onResetView }) {
   useShortcuts()
-  const { terrain } = useStore(simControls)
   return (
     <div className="hud">
       <header className="hud-panel hud-title">
@@ -22,7 +18,7 @@ export default function Hud({ onResetView }) {
           <h1>
             FarmRobo <span>3D Terrain Explorer</span>
           </h1>
-          <p>Stage 3 · Multiple terrain simulation</p>
+          <p>Agricultural field simulation</p>
         </div>
       </header>
 
@@ -30,7 +26,7 @@ export default function Hud({ onResetView }) {
         <ToolLibrary />
         <TransmitterPanel />
       </div>
-      {isField(terrain) ? <FieldPanel /> : <TelemetryPanel />}
+      <FieldPanel />
       <SimControls onResetView={onResetView} />
     </div>
   )

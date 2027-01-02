@@ -28,5 +28,19 @@ export function plantsOf(layout) {
   return list
 }
 
+const spans = new WeakMap()
+/** Where each row has plants: { z, half: half its width, from, to }. */
+export function rowSpans(layout) {
+  if (!spans.has(layout)) {
+    const half = (layout.crop?.width ?? 0) / 2
+    const rows = layout.rows.map((z) => {
+      const xs = plantsOf(layout).filter((p) => p.z === z).map((p) => p.x)
+      return { z, half, from: Math.min(...xs) - half, to: Math.max(...xs) + half }
+    }).filter((r) => r.to > r.from)
+    spans.set(layout, { rows })
+  }
+  return spans.get(layout)
+}
+
 /** Dragon fruit grows on concrete posts, which stop a robot. */
 export const postsOf = (layout) => (layout.crop?.id === 'dragonFruit' ? plantsOf(layout) : [])

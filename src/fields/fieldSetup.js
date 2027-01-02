@@ -1,6 +1,6 @@
 import { createStore, simControls } from '../sim/simStore.js'
 import { CROPS } from './crops.js'
-import { machineHalfWidth, SEEDER_SPACING } from './machines.js'
+import { isSprayer, machine, machineHalfWidth, OUTER_NOZZLE, SEEDER_SPACING, sprayArms } from './machines.js'
 
 // The three agricultural fields: what the user chose, and the layout that follows from it. Metres, world
 // frame: passes and crop rows run along X. No React and no Three.js here, so it also runs in Node tests.
@@ -8,16 +8,18 @@ import { machineHalfWidth, SEEDER_SPACING } from './machines.js'
 //   work      polygon that is worked: seeded, mown, or planted with crop rows
 //   boundary  edge of the field (bund and fence), HEADLAND outside `work`: room to turn. The robot stays inside.
 
+/** `tools`: what each field is made for; the first one is fitted when it is opened. */
 export const FIELDS = {
-  seeding: { label: 'Seeding land', title: 'Plain land · Seeding', action: 'seeded', tools: { r1v2: ['seeder'], r5: [] } },
-  stubble: { label: 'Stubble field', title: 'Plain field · Stubble mowing', action: 'mown', tools: { r1v2: ['mower'], r5: ['r5Mower'] } },
-  crops: { label: 'Row crops', title: 'Row crops · Spraying and rotavator', action: 'worked', tools: { r1v2: ['sprayer', 'rotavator'], r5: ['r5Sprayer'] } },
+  seeding: { label: 'Seeding land', title: 'Plain land · Seeding', tools: { r1v2: ['seeder'], r5: [] } },
+  stubble: { label: 'Stubble field', title: 'Plain field · Stubble mowing', tools: { r1v2: ['mower'], r5: ['r5Mower'] } },
+  crops: { label: 'Row crops', title: 'Row crops · Spraying and rotavator', tools: { r1v2: ['sprayer', 'rotavator'], r5: ['r5Sprayer'] } },
 }
 export const FIELD_IDS = Object.keys(FIELDS)
-export const isField = (terrain) => Object.hasOwn(FIELDS, terrain)
 
 /** Room around the worked area. The longest combination, R1V2 with seeder, needs 3.5 m to turn, more at slanting sides. */
 export const HEADLAND = 4.2
+/** Row crops also fill the land beside the worked area: the robot turns at the ends of the rows, not beside them. */
+export const CROP_EXTRA = 7
 export const SIZES = { small: ['Small', 12, 8], medium: ['Medium', 20, 12] }
 export const SHAPES = { rectangle: 'Rectangle', irregular: 'Irregular' }
 export const MAX_ROW_SPACING = 4
@@ -28,18 +30,32 @@ export const CROP_CLEARANCE = 0.1
 export const fieldSetup = createStore({ size: 'small', shape: 'rectangle', crop: 'tomato', stage: 'growing', rowSpacing: 0, seederUnits: 3, tool: null, obstacles: false })
 
 export const cropSize = ({ crop, stage }) => CROPS[crop].stages[stage]
+/** Height (m) the spray arms have to clear. */
+export const topOf = (size) => size.posts ?? size.height
+const cropTools = (setup, robot) => (setup.tool ? [setup.tool] : FIELDS.crops.tools[robot])
 
 /** Rows can never be closer than the widest part of the robot and its tool, the clearance on both sides and the crop itself. */
 export function minRowSpacing(setup = fieldSetup.get(), robot = simControls.get().robot) {
-  const { height, width } = cropSize(setup)
-  const tools = setup.tool ? [setup.tool] : FIELDS.crops.tools[robot]
-  const half = Math.max(...tools.map((tool) => machineHalfWidth(robot, tool, { cropHeight: height })))
+  const size = cropSize(setup)
+  const { width } = size
+  const half = Math.max(...cropTools(setup, robot).map((tool) => machineHalfWidth(robot, tool, { cropHeight: topOf(size) })))
   return Math.ceil((2 * (half + CROP_CLEARANCE) + width) * 20) / 20 // full 5 cm
 }
 
-/** The spacing in use: what the user chose, or what is usual for the crop, but never below the minimum. */
+/** The sprayer stands between two rows: both have to be within reach of its arms. */
+export function maxRowSpacing(setup = fieldSetup.get(), robot = simControls.get().robot) {
+  if (!isSprayer(setup.tool)) return MAX_ROW_SPACING
+  const size = cropSize(setup)
+  const reach = sprayArms(topOf(size)) === 'horizontal' ? 2 * OUTER_NOZZLE : 2.7 + size.width
+  return Math.max(minRowSpacing(setup, robot), Math.min(MAX_ROW_SPACING, Math.floor(reach * 20) / 20))
+}
+/** Rows this far apart are right under the two outer nozzles of each horizontal arm. */
+const UNDER_ARMS = 1.25
+
+/** The spacing in use: what the user chose, or what is usual for the crop, but never below the minimum or out of reach. */
 export function rowSpacing(setup = fieldSetup.get(), robot = simControls.get().robot) {
-  return Math.min(MAX_ROW_SPACING, Math.max(minRowSpacing(setup, robot), setup.rowSpacing || CROPS[setup.crop].spacing))
+  const usual = Math.max(CROPS[setup.crop].spacing, isSprayer(setup.tool) ? UNDER_ARMS : 0)
+  return Math.min(maxRowSpacing(setup, robot), Math.max(minRowSpacing(setup, robot), setup.rowSpacing || usual))
 }
 
 // ---- Polygons -------------------------------------------------------------------------
@@ -64,14 +80,14 @@ export function depthInside(polygon, x, z) {
   return inside ? nearest : -nearest
 }
 
-/** A convex polygon (corners in the order above) with every side moved outwards by `d`. */
+/** A convex polygon (corners in the order above) with every side moved outwards by `d`, or by d(nz) where nz is 1 for a side along X. */
 export function grow(polygon, d) {
   const n = polygon.length
   const sides = polygon.map(([ax, az], i) => {
     const [bx, bz] = polygon[(i + 1) % n]
     const len = Math.hypot(bx - ax, bz - az)
     const [nx, nz] = [(bz - az) / len, -(bx - ax) / len] // outwards
-    return { nx, nz, c: nx * ax + nz * az + d }
+    return { nx, nz, c: nx * ax + nz * az + (typeof d === 'function' ? d(Math.abs(nz)) : d) }
   })
   return sides.map((s, i) => {
     const p = sides[(i + n - 1) % n]
@@ -124,16 +140,28 @@ const OBSTACLES = {
 // ---- Layout ---------------------------------------------------------------------------
 
 function buildLayout(id, setup, spacing) {
-  const [, length, width] = SIZES[setup.size]
-  const work = OUTLINES[setup.shape].map(([x, z]) => [(x * length) / 2, (z * width) / 2])
-  const boundary = grow(work, HEADLAND)
+  const [, length, landWidth] = SIZES[setup.size]
   const crop = id === 'crops' ? { id: setup.crop, stage: setup.stage, spacing, inRow: CROPS[setup.crop].inRow, ...cropSize(setup) } : null
   let rows = []
+  let width = landWidth
+  let sides = HEADLAND // m from the worked area to the boundary beside the passes
+  let ends = HEADLAND //  and at their ends
+  let reach = 0
   if (crop) {
-    const usable = width - Math.min(crop.width, 0.6)
-    const count = Math.floor(usable / spacing + 1e-6) + 1
+    const { robot } = simControls.get()
+    crop.arms = isSprayer(setup.tool) ? sprayArms(topOf(crop)) : null
+    reach = Math.max(...cropTools(setup, robot).map((tool) => machine(robot, tool, { cropHeight: topOf(crop) }).reach))
+    let count = Math.floor((landWidth + CROP_EXTRA - crop.width) / spacing + 1e-6) + 1
+    // Horizontal arms spray two whole rows at a time
+    if (crop.arms === 'horizontal') count -= count % 2
     rows = Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * spacing)
+    // The fence follows the outer rows, with room for the tool to swing round
+    width = (count - 1) * spacing + crop.width + 0.1
+    sides = Math.max(0.7, reach + 0.1 - spacing / 2 - crop.width / 2)
+    ends = 2 * reach + crop.width / 2 + 0.4
   }
+  const work = OUTLINES[setup.shape].map(([x, z]) => [(x * length) / 2, (z * width) / 2])
+  const boundary = grow(work, (nz) => (nz > 0.99 ? sides : ends))
   const obstacles = (setup.obstacles ? OBSTACLES[id] : [])
     .filter((o) => o.lane === undefined || o.lane < rows.length - 1)
     .map((o, i) => ({
@@ -144,7 +172,13 @@ function buildLayout(id, setup, spacing) {
     }))
   const box = boxOf(work)
   // Beside the first corner, facing along the passes
-  const start = { x: box.minX - (crop ? 1.9 + crop.width / 2 : 1.8), z: work[0][1] + 0.5, yaw: 0 }
+  const start = { x: box.minX - (setup.tool === 'trailer' ? 1.3 : 1.8), z: work[0][1] + 0.5, yaw: 0 } // the trailer needs the room behind
+  if (crop) {
+    // In front of the gap between two rows
+    const gaps = rows.slice(1).map((r, i) => (r + rows[i]) / 2)
+    start.x = box.minX - reach - crop.width / 2 - 0.1
+    start.z = gaps.reduce((a, b) => (Math.abs(b - work[0][1]) < Math.abs(a - work[0][1]) ? b : a))
+  }
   return { id, work, boundary, box, outerBox: boxOf(boundary), area: areaOf(work), rows, crop, obstacles, start }
 }
 
@@ -163,7 +197,7 @@ export function fieldLayout(id) {
 
 function findLayout(id, s) {
   const base = `${id} ${s.size} ${s.shape} ${s.obstacles}`
-  const key = id === 'crops' ? `${base} ${s.crop} ${s.stage} ${rowSpacing(s).toFixed(2)}` : base
+  const key = id === 'crops' ? `${base} ${s.crop} ${s.stage} ${rowSpacing(s).toFixed(2)} ${s.tool} ${simControls.get().robot}` : `${base} ${s.tool === 'trailer'}`
   if (!cache.has(key)) {
     if (cache.size > 30) cache.clear() // moving the spacing slider makes many
     cache.set(key, { key, ...buildLayout(id, fieldSetup.get(), rowSpacing()) })

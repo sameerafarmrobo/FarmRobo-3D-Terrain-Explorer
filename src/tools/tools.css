@@ -88,6 +88,3 @@
   .tool-settings .arm-angle { display: none; }
 }
 
-.mow-progress.tool-settings { grid-template-columns: 1fr; gap: 6px; }
-.mow-progress > div { display: flex; justify-content: space-between; }
-.mow-progress progress { width: 100%; height: 6px; accent-color: #3fbf66; }

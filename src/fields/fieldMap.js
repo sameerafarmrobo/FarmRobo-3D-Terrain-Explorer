@@ -1,5 +1,6 @@
 import { depthInside, seederWidth } from './fieldSetup.js'
-import { isSprayer, SEEDER_SPACING } from './machines.js'
+import { isSprayer, SEEDER_SPACING, workWidth } from './machines.js'
+import { rowSpans } from './plants.js'
 
 // Map of the worked area in 5 cm squares: what has to be worked, and what is done. Counts area without
 // counting overlaps twice, tells the planner what is left, and is drawn on the ground and in the small map.
@@ -14,12 +15,17 @@ export const OBSTACLE = 3 // inside the field, but taken up by an obstacle
 export const OBSTACLE_CLEARANCE = 0.25
 
 /** Ground this tool has to work in this field. */
-function wanted({ rows, crop }, tool, z) {
+function wanted(layout, tool, x, z) {
+  const { rows, crop } = layout
   if (!crop) return true
-  const toRow = Math.min(...rows.map((r) => Math.abs(z - r)))
-  if (isSprayer(tool)) return toRow <= crop.width / 2 + 0.05
-  // Rotavator: the soil between two rows, as wide as the tool
-  for (let i = 1; i < rows.length; i++) if (Math.abs(z - (rows[i] + rows[i - 1]) / 2) <= 0.45) return true
+  if (isSprayer(tool)) {
+    // Vertical arms spray the outer rows from the inside only
+    if (crop.arms === 'vertical' && (z < rows[0] || z > rows.at(-1))) return false
+    return rowSpans(layout).rows.some((r) => Math.abs(z - r.z) <= r.half && x > r.from && x < r.to)
+  }
+  // Other tools: the soil between two rows, as wide as the tool
+  const half = Math.min(0.45, workWidth(tool) / 2 - 0.02)
+  for (let i = 1; i < rows.length; i++) if (Math.abs(z - (rows[i] + rows[i - 1]) / 2) <= half) return true
   return false
 }
 
@@ -32,10 +38,9 @@ export function createFieldMap(layout, tool, isObstacle) {
   let total = 0
   for (let k = 0; k < nz; k++) {
     const z = box.minZ + (k + 0.5) * CELL
-    const row = tool && wanted(layout, tool, z)
     for (let i = 0; i < nx; i++) {
       const x = box.minX + (i + 0.5) * CELL
-      if (!row || depthInside(work, x, z) < 0) continue
+      if (!tool || !wanted(layout, tool, x, z) || depthInside(work, x, z) < 0) continue
       const taken = rocks.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + OBSTACLE_CLEARANCE)
       cells[k * nx + i] = taken ? OBSTACLE : TODO
       if (!taken) total++
@@ -50,6 +55,8 @@ export function createFieldMap(layout, tool, isObstacle) {
 /** Colour (sRGB) and opacity a tool leaves behind; across: distance from the middle of the pass. */
 const LOOK = {
   rotavator: () => [66, 43, 28, 205],
+  cultivator: () => [74, 50, 34, 185],
+  trailer: () => [95, 72, 48, 0], // leaves only its wheel tracks
   mower: () => [176, 160, 98, 165],
   r5Mower: () => [176, 160, 98, 165],
   sprayer: () => [52, 36, 25, 110],
@@ -61,8 +68,8 @@ const LOOK = {
   },
 }
 
-/** Marks the ground between two positions of the tool as done. */
-export function markWork(map, tool, from, to, halfWidth, units) {
+/** Marks the ground between two positions of the tool as done. sides, optional: { left, right }, which half is working. */
+export function markWork(map, tool, from, to, halfWidth, units, sides) {
   const len = Math.hypot(to.x - from.x, to.z - from.z)
   if (len < 1e-4 || len > 1) return
   const dx = (to.x - from.x) / len
@@ -82,7 +89,7 @@ export function markWork(map, tool, from, to, halfWidth, units) {
       const z = minZ + (k + 0.5) * CELL - from.z
       const along = x * dx + z * dz
       const across = z * dx - x * dz
-      if (along < -CELL || along > len + CELL || Math.abs(across) > halfWidth) continue
+      if (along < -CELL || along > len + CELL || Math.abs(across) > halfWidth || (sides && !(across > 0 ? sides.right : sides.left))) continue
       cells[c] = DONE
       map.done++
       const [r, g, b, a] = LOOK[tool](across, units)
@@ -97,8 +104,8 @@ export function markWork(map, tool, from, to, halfWidth, units) {
   if (changed) map.version++
 }
 
-/** Half the width (m) one pass of a tool covers. The spray from both sides of a row meets with a little overlap. */
+/** Half the width (m) one pass of a tool covers. Horizontal arms cover both rows, vertical ones the near half of them. */
 export function workHalfWidth(tool, width, layout) {
   if (tool === 'seeder') return seederWidth() / 2
-  return layout.crop && isSprayer(tool) ? layout.crop.spacing / 2 + 0.05 : width / 2
+  return layout.crop && isSprayer(tool) ? layout.crop.spacing / 2 + (layout.crop.arms === 'horizontal' ? layout.crop.width / 2 : 0) + 0.05 : width / 2
 }

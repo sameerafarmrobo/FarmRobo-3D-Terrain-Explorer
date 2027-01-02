@@ -4,7 +4,7 @@ import { BODIES } from './machines.js'
 import { postsOf } from './plants.js'
 
 // Driving by hand on a field: robot and tool do not go through the fence, shrubs or the posts of the dragon
-// fruit. Rocks are left to the wheels, as on the test terrains.
+// fruit. Rocks are left to the wheels.
 
 const EDGE = 0.2 // m past the boundary the outline may reach: the foot of the bund
 const POST = 0.09
@@ -44,7 +44,8 @@ function overlap(outlines, solids, boundary, x, z, yaw) {
 /** Takes out of the driver's input what would run into something. Returns { input, stoppedBy }. */
 export function safeInput(input, state, cfg) {
   if (!field || (!input.throttle && !input.steer && !state.speed)) return { input, stoppedBy: null }
-  const outlines = field.vehicle?.outlines ?? [BODIES[field.robot]]
+  // A trailer swings behind the robot, so its place is not known here
+  const outlines = (field.tool !== 'trailer' && field.vehicle?.outlines) || [BODIES[field.robot]]
   field.solids ??= [
     ...field.layout.obstacles.filter((o) => o.kind === 'shrub').map((o) => ({ x: o.x, z: o.z, r: o.r * 0.6, name: 'a shrub' })),
     ...postsOf(field.layout).map((p) => ({ x: p.x, z: p.z, r: POST, name: 'a post' })),

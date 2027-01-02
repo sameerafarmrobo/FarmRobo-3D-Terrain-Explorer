@@ -94,6 +94,6 @@
 }
 @media (max-height: 440px) {
   .tx-button button { width: 36px; height: 36px; }
-  /* The drive buttons need the place; the steering type can still be chosen in Test path mode */
+  /* The drive buttons need the place; the steering type can still be chosen in Autonomous mode */
   .speed-modes ~ .ctl-select { display: none; }
 }

@@ -1,17 +1,11 @@
 import * as THREE from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { createRng, valueNoise2D } from '../terrain/noise.js'
-import { getGroundHeight } from '../terrain/terrainDetail.js'
-import { DEFAULT_TERRAIN, TERRAINS } from '../../sim/terrainTypes.js'
-import { COURSE } from '../../sim/obstacleCourse.js'
-import { fieldLayout, isField, layoutKey } from '../../fields/fieldSetup.js'
+import { fieldHeight } from '../../fields/fieldGround.js'
+import { fieldLayout, layoutKey } from '../../fields/fieldSetup.js'
 
 // Single definition of every rock in the world, shared by the renderer
 // (Rocks.jsx) and the physics (surface.js). No React here, so it also runs in Node.
-// Each terrain type has its own layout: the Rock terrain is exactly the Stage 2
-// field; other terrains keep the test boulder and fewer scattered rocks.
-
-const groundAt = (terrainId, x, z) => getGroundHeight(terrainId, x, z)
 
 export const ROCK_VARIANTS = 6
 export const ROCK_COLORS = ['#6c6358', '#5a554e', '#756a5b', '#4d4842']
@@ -67,63 +61,6 @@ export function getRockGeometries() {
 
 // ------------------------------------------------------------------ layout
 
-function insideCorridor(x, z, margin = 0) {
-  const c = COURSE.corridor
-  return x > c.minX - margin && x < c.maxX + margin && Math.abs(z) < c.halfWidth + margin
-}
-
-function createScatterRocks(rocks, terrainId) {
-  const rng = createRng(4242)
-  const keepRng = createRng(977) // separate stream: thinning never changes the Stage 2 layout
-  const density = TERRAINS[terrainId].rockScatter
-  const place = (count, minR, maxR, minS, maxS) => {
-    for (let i = 0; i < count; i++) {
-      const angle = rng() * Math.PI * 2
-      const radius = minR + Math.sqrt(rng()) * (maxR - minR)
-      const x = Math.cos(angle) * radius
-      const z = Math.sin(angle) * radius
-      const s = minS + Math.pow(rng(), 2.2) * (maxS - minS)
-      const variant = Math.floor(rng() * ROCK_VARIANTS)
-      const color = Math.floor(rng() * ROCK_COLORS.length)
-      const rotation = [(rng() - 0.5) * 0.4, rng() * Math.PI * 2, (rng() - 0.5) * 0.4]
-      const scale = [s * (0.8 + rng() * 0.4), s * (0.7 + rng() * 0.5), s * (0.8 + rng() * 0.4)]
-      // Keep the test path clear (random values are still drawn, so the rest of the layout is stable).
-      const keep = keepRng() < density
-      if (insideCorridor(x, z, s * 1.5) || !keep) continue
-      rocks.push({ id: `S${rocks.length}`, variant, color, position: [x, groundAt(terrainId, x, z) - s * 0.12, z], rotation, scale })
-    }
-  }
-  place(22, 2.6, 9, 0.08, 0.45) // small stones near the work area
-  place(30, 9, 30, 0.15, 0.9) // scattered stones
-  place(55, 30, 140, 0.4, 3.2) // boulders across the field
-}
-
-const COURSE_EMBED = 0.06 // how deep course rocks sit in the soil (m)
-
-/** Course rocks are sized from their spec so their top is exactly `height` above the soil. */
-function createCourseRocks(rocks, terrainId) {
-  const geometries = getRockGeometries()
-  const onPathAllowed = TERRAINS[terrainId].courseRocks
-  COURSE.rocks.forEach((spec, i) => {
-    // Path rocks (R*) only on the Rock terrain; the off-path boulder (B*) everywhere for collision tests.
-    if (!onPathAllowed && !spec.id.startsWith('B')) return
-    const box = geometries[spec.variant].boundingBox
-    const sx = spec.length / (box.max.x - box.min.x)
-    const sz = spec.width / (box.max.z - box.min.z)
-    const sy = (spec.height + COURSE_EMBED) / box.max.y
-    const ground = groundAt(terrainId, spec.x, spec.z)
-    rocks.push({
-      id: spec.id,
-      course: true,
-      variant: spec.variant,
-      color: i % ROCK_COLORS.length,
-      position: [spec.x, ground - COURSE_EMBED, spec.z],
-      rotation: [0, THREE.MathUtils.degToRad(spec.yawDeg), 0],
-      scale: [sx, sy, sz],
-    })
-  })
-}
-
 /** Rocks and stones of a field, with their top `height` above the soil. Shrubs are drawn by fields/FieldScenery.jsx. */
 function createFieldRocks(rocks, terrainId) {
   const geometries = getRockGeometries()
@@ -133,42 +70,22 @@ function createFieldRocks(rocks, terrainId) {
     const wide = Math.max(box.max.x - box.min.x, box.max.z - box.min.z)
     rocks.push({
       id: o.id,
-      field: true,
       variant: o.variant,
       color: i % ROCK_COLORS.length,
-      position: [o.x, groundAt(terrainId, o.x, o.z) - embed, o.z],
+      position: [o.x, fieldHeight(terrainId, o.x, o.z) - embed, o.z],
       rotation: [0, i * 1.3, 0],
       scale: [(2 * o.r) / wide, (o.height + embed) / box.max.y, (2 * o.r) / wide],
     })
   })
 }
 
-const FIELD_MARGIN = 3 // m beside the corridor that is also cleared for field work
-
-/** Rocks a farmer would have cleared before working the field: those on and beside the test path. */
-const isCleared = ({ id, course, field, position: [x, , z] }) => !field && (course ? !id.startsWith('B') : insideCorridor(x, z, FIELD_MARGIN))
-
 const layoutCache = new Map()
-/** The rocks of a field move with its layout. */
-const cacheId = (terrainId) => (isField(terrainId) ? layoutKey(terrainId) : terrainId)
-/**
- * Every rock instance for a terrain: { id, variant, color, position, rotation, scale, course? }.
- * `cleared`: the layout while a tool is fitted, without the rocks on and beside the test path.
- */
-export function getRockLayout(terrainId = DEFAULT_TERRAIN, cleared = false) {
-  const id = cacheId(terrainId)
-  if (cleared) {
-    const key = `${id} cleared`
-    if (!layoutCache.has(key)) layoutCache.set(key, getRockLayout(terrainId).filter((r) => !isCleared(r)))
-    return layoutCache.get(key)
-  }
+/** Every rock on a field: { id, variant, color, position, rotation, scale }. The rocks move with its layout. */
+export function getRockLayout(terrainId) {
+  const id = layoutKey(terrainId)
   if (!layoutCache.has(id)) {
     const rocks = []
-    if (isField(terrainId)) createFieldRocks(rocks, terrainId)
-    else {
-      createCourseRocks(rocks, terrainId)
-      createScatterRocks(rocks, terrainId)
-    }
+    createFieldRocks(rocks, terrainId)
     layoutCache.set(id, rocks)
   }
   return layoutCache.get(id)
@@ -237,15 +154,11 @@ function bakeRock(rock, geometry) {
 }
 
 const collisionCache = new Map()
-function getRockCollision(terrainId, cleared = false) {
-  const cacheKey = cleared ? `${cacheId(terrainId)} cleared` : cacheId(terrainId)
+function getRockCollision(terrainId) {
+  const cacheKey = layoutKey(terrainId)
   if (collisionCache.has(cacheKey)) return collisionCache.get(cacheKey)
   const geometries = getRockGeometries()
-  let baked
-  if (cleared) {
-    const left = new Set(getRockLayout(terrainId, true).map((r) => r.id))
-    baked = getRockCollision(terrainId).baked.filter((r) => left.has(r.id))
-  } else baked = getRockLayout(terrainId).map((rock) => bakeRock(rock, geometries[rock.variant]))
+  const baked = getRockLayout(terrainId).map((rock) => bakeRock(rock, geometries[rock.variant]))
   const buckets = new Map()
   for (const r of baked) {
     for (let bx = Math.floor(r.minX / BUCKET); bx <= Math.floor(r.maxX / BUCKET); bx++) {
@@ -259,11 +172,6 @@ function getRockCollision(terrainId, cleared = false) {
   const result = { baked, buckets }
   collisionCache.set(cacheKey, result)
   return result
-}
-
-/** Build a terrain's rock collision data now (otherwise built on first lookup). */
-export function prepareRockCollision(terrainId = DEFAULT_TERRAIN) {
-  getRockCollision(terrainId)
 }
 
 function sampleRock(r, x, z) {
@@ -285,17 +193,12 @@ function sampleRock(r, x, z) {
   return (h00 * (1 - u) + h10 * u) * (1 - w) + (h01 * (1 - u) + h11 * u) * w
 }
 
-/** True if one of the rocks that are cleared for field work lies within `distance` of (x, z). */
-export function nearClearedRock(x, z, distance, terrainId = DEFAULT_TERRAIN) {
-  return getRockLayout(terrainId).some((r) => isCleared(r) && Math.hypot(r.position[0] - x, r.position[2] - z) < distance)
-}
-
 /**
  * Highest rock surface at (x, z), or -Infinity if no rock is there.
  * `out.rockId` receives the id of the rock that was hit (or null).
  */
-export function getRockHeight(x, z, out, terrainId = DEFAULT_TERRAIN, cleared = false) {
-  const list = getRockCollision(terrainId, cleared).buckets.get(bucketKey(Math.floor(x / BUCKET), Math.floor(z / BUCKET)))
+export function getRockHeight(x, z, out, terrainId) {
+  const list = getRockCollision(terrainId).buckets.get(bucketKey(Math.floor(x / BUCKET), Math.floor(z / BUCKET)))
   let best = -Infinity
   let id = null
   if (list) {

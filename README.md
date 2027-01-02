@@ -4,7 +4,7 @@ React (JavaScript) + Vite + three.js. No backend.
 
 | Page | URL | Code |
 | --- | --- | --- |
-| Terrain simulator | `/#/` | `src/App.jsx`, `src/scene`, `src/sim`, `src/robot`, `src/ui` |
+| Field simulator | `/#/` | `src/App.jsx`, `src/scene`, `src/sim`, `src/robot`, `src/ui` |
 | Robot explorer (R1V2) | `/#/robot` | `src/explorer` |
 
 ```
@@ -65,16 +65,15 @@ The bar at the top chooses the robot for the simulation, Robot View and the phon
 | Movable robot | `src/robot/R1Robot.jsx` | `src/robot/R5Robot.jsx` |
 | Dimensions for the simulation | `SIM_ROBOT` in `simRobot.js` | `SIM_R5` in `simRobot.js` |
 | Speeds and limits | `VEHICLE_CONFIG` | the same with `R5_CONFIG` on top (`vehicleConfig.js`) |
-| Tools | `ROBOT_TOOLS` in `toolRegistry.js` | `r5Mower` and `r5Sprayer` only, on the front mount |
+| Tools | `ROBOT_TOOLS` in `machines.js`, described in `toolRegistry.js` | `r5Mower` and `r5Sprayer` only, on the front mount |
 | Technical overview | `#/robot` | `#/robot/r5` |
 
 - **R5 sources:** there is no CAD. Published figures are in `R5_PUBLISHED` and `r5Data.js`; everything in `R5` was read from
   photos and scaled to the published size (about 3 cm accuracy). Replace it with measurements when available.
-- **R5 driving:** each track rests on its two wheels and three rollers (`bridgeTracks` in `vehicleModel.js`). On the test
-  path it drives the published 3.8 km/h. The path has no rocks for it, because its climbing ability is not published.
+- **R5 driving:** each track rests on its two wheels and three rollers (`bridgeTracks` in `vehicleModel.js`). Autonomous
+  work is limited to the published 3.8 km/h. Its climbing ability is not published.
 - **R5 stubble mower:** its own front mower, drawn from photos (`r5MowerUnit.js`, `r5MowerParts.js`). It is not the R1V2's
-  mower CAD. Published: 610 mm cutting width, 45 kg. The rest is estimated. The panel shows the area mown (`mowing.js`,
-  overlaps counted once) and the share of the stubble that is cut.
+  mower CAD. Published: 610 mm cutting width, 45 kg. The rest is estimated.
 - **R5 sprayer:** the HTP Adjustable CAD on the front mount, with a separate 30 l tank on the rear cover (`r5SprayerUnit.js`).
   Provisional: no photo of this combination exists here, so its position, the adapter and the tank shape are placeholders.
 
@@ -106,7 +105,8 @@ same state in `transmitter.js`. By hand, the R5 only drives while it is armed.
 
 ## Agricultural fields
 
-`src/fields` holds three fields, chosen under **Fields** next to the test terrains:
+`src/fields` holds three fields, chosen under **Fields**. The simulation opens on the seeding land. The earlier test terrains (rock, sand,
+mud, grass) with their test path were removed; they are in the git history up to `5bf07a2`.
 
 | Field | R1V2 | R5 |
 | --- | --- | --- |
@@ -114,14 +114,20 @@ same state in `transmitter.js`. By hand, the R5 only drives while it is armed.
 | Stubble field | Stubble Mower | Stubble Mower |
 | Row crops (tomato, chilli, brinjal, dragon fruit) | HTP Sprayer, Rotavator | HTP Sprayer |
 
-- `fieldSetup.js`: options and layout. `work` is the polygon that is worked, `boundary` the fence 4.2 m outside it (room to turn). The
-  row spacing cannot go below robot + tool + crop width + 10 cm on each side.
+- The table shows what each field is made for. All tools of a robot (`ROBOT_TOOLS` in `machines.js`) can be tried on every field it works on,
+  by hand and autonomously. The trailer only drives the passes. In manual driving the safety stop does not know where the trailer is, so
+  the trailer may cut across the fence.
+- `fieldSetup.js`: options and layout. `work` is the polygon that is worked, `boundary` the fence 4.2 m outside it (room to turn). In
+  row crops the rows run up to the side fences and only the row ends keep room to turn. The row spacing cannot go below robot + tool + crop width + 10 cm on each side.
+- **Sprayer in row crops:** it drives between two rows and sprays both. The row spacing is limited to what the arms reach. Arm position and
+  height are set once per crop (`armsFor` in `fieldRun.js`) and can then be changed. A nozzle only sprays when plants are in front of it
+  (`sprayTarget.js`), also in manual driving, so nothing is sprayed at the row ends.
 - `fieldMap.js`: 5 cm map of what is done. It gives the percentage, the colour of the worked soil, the small map and the plan of what is left.
 - **Autonomous** (`fieldRun.js`): passes along the rows (`planner.js`), the way between them (`route.js`), curves round obstacles
   (`avoid.js`). It only knows obstacles the simulated sensor (`sensor.js`) has seen. In row crops there is no room to go round a rock: the
   robot backs out and works the row from the other end. The tool is raised between the passes. After manual driving it plans what is left.
 - The fields are clear of rocks and shrubs. `obstacles: true` in `fieldSetup.js` puts them back, to test the avoidance.
-- **Manual**: speeds, keyboard, phone and R5 transmitter work as on the test terrains. `safetyStop.js` stops the robot in front of the
+- **Manual**: speeds, keyboard, phone and R5 transmitter. `safetyStop.js` stops the robot in front of the
   fence, shrubs and dragon fruit posts. Crop plants that are driven over lie down and are counted.
 - Placeholders: sensor range 5 m and angle ±75°, 8 cm obstacle height, 25 cm clearance, soil values, crop sizes and spacings. The R5 manual
   lists obstacle detection for the Coir version only.
@@ -145,7 +151,7 @@ relay: it needs the online server below, and then the phone may be on any networ
 - **Session:** the code works for one phone, once, within 2 minutes. That phone may come back within 20 s after a dropped
   connection. A session lasts at most 1 hour. See `LIMITS` in `rcHub.js`.
 - **Stopping:** the robot stops at once on emergency stop, when the phone disconnects, or after 0.5 s without a signal, and
-  must then be armed again. An emergency stop also blocks the test path and keyboard until it is released.
+  must then be armed again. An emergency stop also blocks autonomous work and the keyboard until it is released.
 - **Online server:** `render.yaml` sets it up on Render (New > Blueprint). `ALLOWED_ORIGINS` there lists the web sites whose
   simulator may connect. Then set `VITE_RC_SERVER` to the server's address in Vercel and redeploy: Vite reads it while
   building. Without it the simulator uses the local relay.
@@ -162,9 +168,8 @@ relay: it needs the online server below, and then the phone may be on any networ
 
 ## Tools and rocks
 
-- The real tools do not lift themselves over rocks. While a tool is fitted, the rocks on the test path and within about 6 m
-  of its centre line are removed (`pathCleared` in `simStore.js`, `getRockLayout` in `rockField.js`). Without a tool the
-  rock course is there as before. Tools are lifted only in reverse.
+- The real tools do not lift themselves over rocks. The fields are clear of rocks. Tools are lifted only in
+  reverse and between the passes of autonomous work.
 
 ## HTP Adjustable Sprayer and water tank
 

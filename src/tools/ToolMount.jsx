@@ -2,11 +2,10 @@ import { Suspense, useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { SIM_ROBOTS } from '../robot/simRobot.js'
-import { livePose, simControls, useStore } from '../sim/simStore.js'
+import { simControls, useStore } from '../sim/simStore.js'
 import { sampleGround } from '../sim/surface.js'
 import { clearFieldWork, laySoil, ROW_STEP, soilRow } from './fieldWork.js'
 import { regrowGrass } from './grassField.js'
-import { clearCovered } from './mowing.js'
 import { toolMotion } from './toolMotion.js'
 import { soilColor, workGrass } from './toolWork.js'
 import { TOOLS } from './toolRegistry.js'
@@ -14,7 +13,6 @@ import { tools } from './toolStore.js'
 import { actuator, stepActuator } from '../transmitter/actuator.js'
 import { transmitter, usesTransmitter } from '../transmitter/transmitter.js'
 import { field, workGround } from '../fields/fieldRun.js'
-import { nearClearedRock } from '../scene/rocks/rockField.js'
 
 const LIFT_LIMITS = [-0.12, 0.34] // m the linkage can lower / raise a tool
 const REVERSE_LIFT = 0.14
@@ -81,13 +79,12 @@ function MountedTool({ tool, x }) {
     toolMotion.power = smooth(toolMotion.power, on ? 1 : 0, 5)
     toolMotion.engaged = lowered ? smooth(toolMotion.engaged, 1, 10) : 0
     mechanism?.({ lift: state.lift, step, engaged: lowered })
-    if (!work) return
-
     if (jumped || !lowered) state.row = null
     const working = step > 0 && moving
-    const reach = m.localToWorld(new THREE.Vector3(work.cutX ?? work.workX, 0, 0))
+    const reach = m.localToWorld(new THREE.Vector3(work?.cutX ?? work?.workX ?? tool.covers, 0, 0))
     if (on && lowered && working && state.workedTo) workGround(state.workedTo, reach)
     state.workedTo = jumped ? null : reach
+    if (!work) return
     // A sprayer that is switched on also sprays while the robot stands
     if (!on || !lowered || !(working || (byHand && work.standing && step >= 0))) return
     const terrain = simControls.get().terrain
@@ -126,10 +123,9 @@ export default function ToolMount() {
   const { activeId } = useStore(tools)
   const { resetCount, robot } = useStore(simControls)
 
-  // Reset or another terrain: a fresh field.
+  // Reset or another field: a fresh field.
   useEffect(() => {
     clearFieldWork()
-    clearCovered()
     regrowGrass()
   }, [resetCount])
 
@@ -138,18 +134,6 @@ export default function ToolMount() {
     toolMotion.engaged = 0
     actuator.raise = 0
   }, [activeId])
-
-  const lastReset = useRef(resetCount)
-
-  // Tools work a field without rocks, and so does the low R5, whose climbing ability is not published. When the tool is removed the rocks come back, at the next
-  // reset if the robot stands where one would appear.
-  useEffect(() => {
-    const { terrain, pathCleared } = simControls.get()
-    const atStart = lastReset.current !== resetCount // livePose may not be updated yet
-    lastReset.current = resetCount
-    const cleared = !!activeId || robot === 'r5' || (pathCleared && !atStart && nearClearedRock(livePose.x, livePose.z, 1.8, terrain))
-    if (cleared !== pathCleared) simControls.set({ pathCleared: cleared })
-  }, [activeId, resetCount, robot])
 
   return activeId ? <MountedTool key={activeId} tool={TOOLS[activeId]} x={SIM_ROBOTS[robot].toolX} /> : null
 }

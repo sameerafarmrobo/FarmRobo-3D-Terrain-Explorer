@@ -60,7 +60,6 @@
 .terrain-stubble { --terrain-color: #c2a95e; }
 .terrain-crops { --terrain-color: #3f7a35; }
 .terrain-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.terrain-row .field-label { margin-left: 10px; }
 
 @media (max-width: 640px) {
   .field-panel { width: auto; max-height: 50vh; }

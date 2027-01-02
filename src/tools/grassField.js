@@ -1,5 +1,5 @@
 // Lets tools cut or bury the grass drawn by instanced meshes (scene/Vegetation.jsx and
-// StubbleStrip.jsx). Only the touched instances are sent to the GPU again.
+// fields/FieldPlants.jsx). Only the touched instances are sent to the GPU again.
 
 const CELL = 0.5
 const key = (ix, iz) => ix * 100003 + iz
@@ -55,12 +55,6 @@ export function cutGrass(x, z, dirX, dirZ, halfWidth, halfLength, height) {
     }
   }
   return result
-}
-
-/** Share (0..1) of the plants of a mesh, by its name, that have been cut. */
-export function cutShare(name) {
-  for (const { mesh, plants, cut } of layers) if (mesh.name === name) return cut.size / plants.length
-  return 0
 }
 
 export function regrowGrass() {

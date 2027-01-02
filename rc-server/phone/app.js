@@ -127,7 +127,7 @@ const STATUS = {
   slipping: 'Wheels slipping',
   blocked: 'Blocked: drive the other way',
   stopped: 'Stopped',
-  finished: 'Test path complete',
+  finished: 'Field complete',
 }
 
 function say(message, alert = false) {
@@ -162,7 +162,7 @@ function render() {
   if (estop) say('Emergency stop is on. Tap RELEASE, then arm again.', true)
   else if (!robot.inView || performance.now() - robotAt > STALE) say('Bring the Terrain Simulation back on screen', true)
   else if (t12 && robot.message && !(armed && robot.status === 'blocked')) say(robot.message)
-  else if (robot.mode === 'course' && robot.running) say(armed ? 'Test path is driving. Move a stick to take over.' : 'Test path is driving. Arm to take over.')
+  else if (robot.mode === 'course' && robot.running) say(armed ? 'Autonomous work is driving. Move a stick to take over.' : 'Autonomous work is driving. Arm to take over.')
   else if (!armed) say('Switch to Armed to drive')
   else if (!robot.running) say('Paused. Move a stick to go on.')
   else say(STATUS[robot.status] ?? robot.status, robot.status === 'blocked')

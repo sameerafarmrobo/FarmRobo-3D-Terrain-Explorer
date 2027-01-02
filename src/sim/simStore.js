@@ -24,12 +24,11 @@ export function createStore(initial) {
 export const simControls = createStore({
   running: false, // Start / Pause
   resetCount: 0, // incremented by Reset
-  mode: 'course', // 'course' (autopilot on the test path) | 'manual' (keyboard)
-  terrain: DEFAULT_TERRAIN, // 'rock' | 'sand' | 'mud' | 'grass'
+  mode: 'course', // 'course' (autonomous work) | 'manual' (driven by hand)
+  terrain: DEFAULT_TERRAIN, // field: 'seeding' | 'stubble' | 'crops'
   steeringMode: VEHICLE_CONFIG.steeringMode, // R1V2 only: the R5 always skid-steers
   speedMode: 'medium', // manual driving: 'slow' | 'medium' | 'high', see speedModes.js
   robot: 'r1v2', // 'r1v2' | 'r5', see src/robot/simRobot.js
-  pathCleared: false, // no rocks on and beside the test path: while a tool is fitted, and for the R5
   follow: true, // camera follows the robot
 })
 
@@ -65,6 +64,6 @@ export function driveManually() {
 }
 export const pauseSim = () => simControls.set({ running: false })
 export const resetSim = () => simControls.set((s) => ({ running: false, resetCount: s.resetCount + 1 }))
-/** Switch terrain type: stops the simulation and resets the robot to the start on the new surface. */
+/** Switch the field: stops the simulation and resets the robot to the start on the new one. */
 export const setTerrain = (terrain) =>
   simControls.set((s) => (s.terrain === terrain ? {} : { terrain, running: false, resetCount: s.resetCount + 1 }))
